@@ -1,0 +1,65 @@
+# Python caches and bytecode
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node and frontend build outputs
+client/node_modules/
+node_modules/
+dist/
+client/dist/
+
+# Local runtime and temp files
+.cafe/
+*.log
+tmp/
+.cache/
+
+# Environment files
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+
+# Notebook cache
+.ipynb_checkpoints/
+
+# Large dataset artifacts
+*.h5ad
+*.h5
+*.loom
+*.zarr
+*.npz
+*.npy
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+
+# log
+log/
+logs/
+
+# Test coverage
+coverage/
+.nyc_output/
+
+# pypi middle file
+*.whl
+build/
+cafe_cellxgene.egg-info/
+dist-pypi
+
+# Local IDE/project files
+.idea/
+.vscode/
+
+# document
+docs/superpowers

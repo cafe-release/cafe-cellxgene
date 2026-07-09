@@ -1,0 +1,566 @@
+<!-- CAFE-PLUGIN-INJECTION START -->
+<link href="https://cdn.jsdelivr.net/npm/jspanel4@4.16.1/dist/jspanel.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/jspanel4@4.16.1/dist/jspanel.min.js"></script>
+<script src="static/cafe-plugin.js?v=20260424-plotfix"></script>
+<style>
+  img[alt="CELLxGENE Annotate Logo"] {
+    color: transparent;
+    font-size: 0;
+    object-fit: contain;
+  }
+  .cafe-conversion-backdrop {
+    align-items: center;
+    background: rgba(21, 39, 56, 0.36);
+    display: flex;
+    inset: 0;
+    justify-content: center;
+    position: fixed;
+    z-index: 10000;
+  }
+  .cafe-conversion-dialog {
+    background: #ffffff;
+    border: 1px solid #c8d8e8;
+    border-radius: 6px;
+    box-shadow: 0 14px 36px rgba(29, 54, 76, 0.24);
+    color: #0d1b2a;
+    font-family: Arial, sans-serif;
+    max-width: 420px;
+    padding: 18px;
+    width: calc(100% - 40px);
+  }
+  .cafe-conversion-dialog h3 {
+    font-size: 16px;
+    margin: 0 0 10px;
+  }
+  .cafe-conversion-dialog p {
+    color: #355778;
+    font-size: 14px;
+    line-height: 1.45;
+    margin: 0 0 18px;
+  }
+  .cafe-conversion-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+  }
+  .cafe-conversion-actions button {
+    border: 1px solid #9db7d0;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+    padding: 7px 12px;
+  }
+  .cafe-conversion-cancel {
+    background: #ffffff;
+    color: #17466f;
+  }
+  .cafe-conversion-confirm {
+    background: #2f6f9f;
+    border-color: #2f6f9f;
+    color: #ffffff;
+    font-weight: 600;
+  }
+</style>
+<script>
+(function () {
+  const launcherId = "cafe-plugin-launcher";
+  const panelId = "cafe-plugin-panel";
+  const rootId = "cafe-plugin-root";
+  const overlayRootId = "cafe-host-trajectory-overlay";
+  const hostBridgeEvent = "cafe:hostbridge:state";
+  const trajectoryUpdateEvent = "cafe:trajectory:update";
+  function defaultBridgeState() {
+    return {
+      layoutChoice: { current: "" },
+      trajectoryChoice: { current: "", available: [] },
+      trajectory: {
+        showTrajectory: false,
+        anchorTrajectory: false,
+        trajectoryType: "milestone",
+        nodeSize: 2.5,
+        edgeWidth: 1
+      }
+    };
+  }
+
+  const bridgeState = defaultBridgeState();
+  const bridgeListeners = new Set();
+  let layoutObserver = null;
+  let graphPollHandle = null;
+  let acceptedFateConversion = false;
+
+  function deepClone(value) {
+    return JSON.parse(JSON.stringify(value));
+  }
+
+  function notifyBridge() {
+    const snapshot = deepClone(bridgeState);
+    bridgeListeners.forEach((listener) => {
+      try {
+        listener(snapshot);
+      } catch (error) {
+        console.error("CAFE host bridge listener failed.", error);
+      }
+    });
+    window.dispatchEvent(new CustomEvent(hostBridgeEvent, { detail: snapshot }));
+  }
+
+  function normalizeLayoutName(value) {
+    const text = String(value || "").trim();
+    if (!text) {
+      return "";
+    }
+    const compact = text
+      .split(/[:：]/)[0]
+      .trim()
+      .split(/\\s+/)[0]
+      .trim();
+    if (!compact) {
+      return "";
+    }
+    return compact.startsWith("X_") ? compact.slice(2) : compact;
+  }
+
+  function hostLayoutChoice() {
+    var button = document.querySelector('[data-testid="layout-choice"]');
+    if (!button) {
+      return "";
+    }
+    var text = String(button.textContent || "").trim();
+    return text ? normalizeLayoutName(text) : "";
+  }
+
+  function hostAvailableLayouts() {
+    // Scrape layout buttons from the host UI
+    var layouts = [];
+    var buttons = document.querySelectorAll('[data-testid="layout-choice"]');
+    buttons.forEach(function (btn) {
+      var t = String(btn.textContent || "").trim();
+      if (t) { layouts.push(normalizeLayoutName(t)); }
+    });
+    // Also try to find layout buttons in the embedding chooser
+    var chooser = document.querySelector('[data-testid="embedding-chooser"]');
+    if (chooser) {
+      var opts = chooser.querySelectorAll('button, [role="option"], .bp3-menu-item');
+      opts.forEach(function (opt) {
+        var t = String(opt.textContent || "").trim();
+        if (t) { layouts.push(normalizeLayoutName(t)); }
+      });
+    }
+    var unique = [];
+    layouts.forEach(function (l) { if (unique.indexOf(l) < 0) unique.push(l); });
+    return unique;
+  }
+
+  function syncHostLayoutChoice() {
+    var nextLayout = hostLayoutChoice();
+    var available = hostAvailableLayouts();
+    if (available.length) {
+      bridgeState.layoutChoice.available = available;
+    }
+    if (!nextLayout || bridgeState.layoutChoice.current === nextLayout) {
+      return false;
+    }
+    bridgeState.layoutChoice.current = nextLayout;
+    return true;
+  }
+
+  function applyBridgePatch(patch) {
+    if (!patch || typeof patch !== "object") {
+      return;
+    }
+
+    if (patch.trajectoryChoice !== undefined) {
+      if (typeof patch.trajectoryChoice === "string") {
+        bridgeState.trajectoryChoice.current = patch.trajectoryChoice;
+      } else if (patch.trajectoryChoice && typeof patch.trajectoryChoice === "object") {
+        bridgeState.trajectoryChoice = {
+          ...bridgeState.trajectoryChoice,
+          ...patch.trajectoryChoice
+        };
+      }
+    }
+
+    if (patch.layoutChoice !== undefined) {
+      if (typeof patch.layoutChoice === "string") {
+        bridgeState.layoutChoice.current = normalizeLayoutName(patch.layoutChoice);
+      } else if (patch.layoutChoice && typeof patch.layoutChoice === "object") {
+        bridgeState.layoutChoice = {
+          ...bridgeState.layoutChoice,
+          ...patch.layoutChoice,
+          current: normalizeLayoutName(patch.layoutChoice.current || bridgeState.layoutChoice.current)
+        };
+      }
+    }
+
+    bridgeState.trajectory = {
+      ...bridgeState.trajectory,
+      ...Object.fromEntries(
+        Object.entries(patch).filter(([key]) =>
+          ["showTrajectory", "anchorTrajectory", "trajectoryType", "nodeSize", "edgeWidth"].includes(key)
+        )
+      )
+    };
+  }
+
+  function hostGraphTarget() {
+    // extract graph target for trajectory visualization
+    const modelGroup = document.getElementById("model-transformation-group");
+    if (modelGroup && modelGroup.ownerSVGElement) {
+      return { frameElement: modelGroup, svgRoot: modelGroup.ownerSVGElement };
+    }
+
+    const selectors = [
+      '[data-testid="scatterplot"]',
+      '[data-testid="scatterplot-canvas"]',
+      '[data-testid="cellxgene-scatterplot"]',
+      '[data-testid="graph"]',
+      '[data-testid="graph-canvas"]',
+      "canvas",
+      "svg"
+    ];
+    const seen = new Set();
+    const candidates = [];
+    selectors.forEach(function (selector) {
+      document.querySelectorAll(selector).forEach(function (element) {
+        if (!element || seen.has(element)) {
+          return;
+        }
+        seen.add(element);
+        if (
+          element.id === overlayRootId ||
+          element.closest("#cafe-plugin-panel, #cafe-plugin-root, .jsPanel, .cafe-conversion-backdrop")
+        ) {
+          return;
+        }
+        if (typeof element.getBoundingClientRect !== "function") {
+          return;
+        }
+        const rect = element.getBoundingClientRect();
+        if (!rect || rect.width < 120 || rect.height < 120) {
+          return;
+        }
+        candidates.push({ element, rect, area: rect.width * rect.height });
+      });
+    });
+
+    candidates.sort(function (left, right) { return right.area - left.area; });
+    if (!candidates.length) {
+      return null;
+    }
+    const frameElement = candidates[0].element;
+    const tagName = String(frameElement.tagName || "").toLowerCase();
+    return {
+      frameElement,
+      svgRoot: tagName === "svg" ? frameElement : frameElement.ownerSVGElement || null
+    };
+  }
+
+  function ensureOverlayRoot() {
+    const target = hostGraphTarget();
+    if (!target || !target.frameElement) {
+      return null;
+    }
+    let overlayRoot = document.getElementById(overlayRootId);
+    if (!overlayRoot || overlayRoot.parentNode !== document.body) {
+      if (overlayRoot && overlayRoot.parentNode) {
+        overlayRoot.parentNode.removeChild(overlayRoot);
+      }
+      overlayRoot = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      overlayRoot.setAttribute("id", overlayRootId);
+      overlayRoot.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+      overlayRoot.style.position = "fixed";
+      overlayRoot.style.left = "0";
+      overlayRoot.style.top = "0";
+      overlayRoot.style.pointerEvents = "none";
+      overlayRoot.style.zIndex = "30";
+      overlayRoot.style.display = "none";
+      document.body.appendChild(overlayRoot);
+    }
+    updateOverlayFrame(overlayRoot, target.frameElement, target.svgRoot);
+    return overlayRoot;
+  }
+
+  function updateOverlayFrame(overlayRoot, frameElement, svgRoot) {
+    if (!overlayRoot || !frameElement) {
+      return;
+    }
+    var rect = frameElement.getBoundingClientRect();
+    if (!rect.width || !rect.height) {
+      rect = svgRoot && typeof svgRoot.getBoundingClientRect === "function"
+        ? svgRoot.getBoundingClientRect()
+        : rect;
+    }
+    overlayRoot.style.left = rect.left + "px";
+    overlayRoot.style.top = rect.top + "px";
+    overlayRoot.style.width = rect.width + "px";
+    overlayRoot.style.height = rect.height + "px";
+    overlayRoot.setAttribute("width", String(Math.round(rect.width)));
+    overlayRoot.setAttribute("height", String(Math.round(rect.height)));
+    overlayRoot.setAttribute("viewBox", "0 0 " + Math.round(rect.width) + " " + Math.round(rect.height));
+  }
+
+  function clearOverlay() {
+    var overlayRoot = document.getElementById(overlayRootId);
+    if (overlayRoot) {
+      while (overlayRoot.firstChild) { overlayRoot.removeChild(overlayRoot.firstChild); }
+      overlayRoot.style.display = "none";
+    }
+  }
+
+  function updateBridge(patch) {
+    applyBridgePatch(patch);
+    syncHostLayoutChoice();
+    notifyBridge();
+  }
+
+  function watchHostLayoutChoice() {
+    const button = document.querySelector('[data-testid="layout-choice"]');
+    if (!button) {
+      return;
+    }
+    if (layoutObserver) {
+      layoutObserver.disconnect();
+    }
+    layoutObserver = new MutationObserver(() => {
+      syncHostLayoutChoice();
+      notifyBridge();
+    });
+    layoutObserver.observe(button, {
+      childList: true,
+      subtree: true,
+      characterData: true
+    });
+  }
+
+  function startGraphPolling() {
+    if (graphPollHandle) {
+      window.clearInterval(graphPollHandle);
+    }
+    graphPollHandle = window.setInterval(function () {
+      watchHostLayoutChoice();
+      if (bridgeState.trajectory.showTrajectory) {
+        ensureOverlayRoot();
+      }
+    }, 1200);
+  }
+
+  window.CafeHostBridge = {
+    getState: function () {
+      syncHostLayoutChoice();
+      return deepClone(bridgeState);
+    },
+    subscribe: function (listener) {
+      if (typeof listener !== "function") {
+        return function () {};
+      }
+      bridgeListeners.add(listener);
+      try {
+        listener(deepClone(bridgeState));
+      } catch (error) {
+        console.error("CAFE host bridge initial listener call failed.", error);
+      }
+      return function () {
+        bridgeListeners.delete(listener);
+      };
+    },
+    updateTrajectory: function (patch) {
+      updateBridge(patch || {});
+    },
+    getOverlayRoot: function () {
+      return ensureOverlayRoot();
+    },
+    clearOverlay: function () {
+      clearOverlay();
+    },
+    dispatch: function (action) {
+      if (!action || typeof action !== "object") { return; }
+
+      // Handle layout choice changes from the plugin
+      if (action.type === "set layout choice") {
+        if (action.layoutChoice) {
+          bridgeState.layoutChoice.current = normalizeLayoutName(action.layoutChoice);
+        }
+        notifyBridge();
+        return;
+      }
+
+      // Forward trajectory actions to updateBridge
+      if (action.type === "cafe/trajectory/choice/set" || action.type === "cafe/trajectoryChoice/set") {
+        updateBridge({ trajectoryChoice: action.trajectoryChoice });
+        return;
+      }
+      if (action.type === "cafe/trajectory/show") {
+        updateBridge({ showTrajectory: action.showTrajectory });
+        return;
+      }
+      if (action.type === "cafe/trajectory/anchor") {
+        updateBridge({ anchorTrajectory: action.anchorTrajectory });
+        return;
+      }
+      if (action.type === "cafe/trajectory/type") {
+        updateBridge({ trajectoryType: action.trajectoryType });
+        return;
+      }
+      if (action.type === "cafe/trajectory/nodeSize") {
+        updateBridge({ nodeSize: action.nodeSize });
+        return;
+      }
+      if (action.type === "cafe/trajectory/edgeWidth") {
+        updateBridge({ edgeWidth: action.edgeWidth });
+        return;
+      }
+      if (action.type === "cafe/trajectory/update") {
+        updateBridge(action.patch || {});
+        return;
+      }
+
+      // Unknown action: still notify listeners for state sync
+      notifyBridge();
+    }
+  };
+
+  window.addEventListener(trajectoryUpdateEvent, function (event) {
+    const patch = event && event.detail ? event.detail : {};
+    updateBridge(patch);
+  });
+
+  function mountCafePlugin() {
+    if (window.CafePlugin && typeof window.CafePlugin.mount === "function") {
+      window.CafePlugin.mount(rootId);
+    } else if (window.mountCafeApp) {
+      window.mountCafeApp(rootId);
+    } else {
+      console.error("CAFE plugin bundle loaded but mount function is missing.");
+    }
+  }
+
+  function askFateAnnDataConversion() {
+    return new Promise(function (resolve) {
+      const backdrop = document.createElement("div");
+      backdrop.className = "cafe-conversion-backdrop";
+      backdrop.innerHTML = [
+        '<div class="cafe-conversion-dialog" role="dialog" aria-modal="true" aria-labelledby="cafe-conversion-title">',
+        '<h3 id="cafe-conversion-title">AnnData Detected</h3>',
+        '<p>This dataset appears to be a native AnnData object. Convert it to FateAnnData before opening CAFE?</p>',
+        '<div class="cafe-conversion-actions">',
+        '<button type="button" class="cafe-conversion-cancel">Cancel</button>',
+        '<button type="button" class="cafe-conversion-confirm">Convert and Open</button>',
+        '</div>',
+        '</div>'
+      ].join("");
+
+      function onKeydown(event) {
+        if (event.key === "Escape") {
+          close(false);
+        }
+      }
+
+      function close(value) {
+        document.removeEventListener("keydown", onKeydown);
+        if (backdrop.parentNode) {
+          backdrop.parentNode.removeChild(backdrop);
+        }
+        resolve(value);
+      }
+
+      backdrop.querySelector(".cafe-conversion-cancel").addEventListener("click", function () { close(false); });
+      backdrop.querySelector(".cafe-conversion-confirm").addEventListener("click", function () { close(true); });
+      backdrop.addEventListener("click", function (event) {
+        if (event.target === backdrop) {
+          close(false);
+        }
+      });
+      document.addEventListener("keydown", onKeydown);
+      document.body.appendChild(backdrop);
+      backdrop.querySelector(".cafe-conversion-confirm").focus();
+    });
+  }
+
+  async function confirmFateAnnDataConversion() {
+    if (acceptedFateConversion) {
+      return true;
+    }
+    try {
+      const resp = await fetch("/api/cafe/manifest", { cache: "no-store" });
+      if (!resp.ok) {
+        return true;
+      }
+      const manifest = await resp.json();
+      if (!manifest.dataModel || !manifest.dataModel.requiresFateConversion) {
+        return true;
+      }
+      acceptedFateConversion = await askFateAnnDataConversion();
+      return acceptedFateConversion;
+    } catch (error) {
+      console.warn("CAFE plugin failed to check data model.", error);
+      return true;
+    }
+  }
+
+  async function openPanel() {
+    if (!window.jsPanel) {
+      console.error("jsPanel is not loaded.");
+      return;
+    }
+
+    const existing = document.getElementById(panelId);
+    if (existing && existing.jspanel) {
+      existing.jspanel.front();
+      return;
+    }
+
+    if (!(await confirmFateAnnDataConversion())) {
+      return;
+    }
+
+    window.jsPanel.create({
+      id: panelId,
+      headerTitle: "CAFE",
+      theme: "primary",
+      contentSize: "780 640",
+      position: "center-top 0 64",
+      content: '<div id="' + rootId + '" style="height:100%;overflow:auto;"></div>',
+      callback: mountCafePlugin,
+      onclosed: function () {
+        if (window.CafePlugin && typeof window.CafePlugin.unmount === "function") {
+          window.CafePlugin.unmount(rootId);
+        }
+      }
+    });
+  }
+
+  function ensureLauncherButton() {
+    if (document.getElementById(launcherId)) {
+      return;
+    }
+
+    const button = document.createElement("button");
+    button.id = launcherId;
+    button.type = "button";
+    button.textContent = "Cafe Plugins";
+    button.style.position = "fixed";
+    button.style.right = "14px";
+    button.style.bottom = "16px";
+    button.style.zIndex = "9999";
+    button.style.padding = "6px 10px";
+    button.style.border = "1px solid #6a8fb2";
+    button.style.borderRadius = "4px";
+    button.style.background = "#2f6f9f";
+    button.style.color = "#fff";
+    button.style.cursor = "pointer";
+    button.title = "Open CAFE plugin window";
+    button.addEventListener("click", openPanel);
+    document.body.appendChild(button);
+  }
+
+  window.openCafePluginPanel = openPanel;
+  window.addEventListener("load", function () {
+    syncHostLayoutChoice();
+    watchHostLayoutChoice();
+    startGraphPolling();
+    setTimeout(ensureLauncherButton, 700);
+  });
+})();
+</script>
+<!-- CAFE-PLUGIN-INJECTION END -->

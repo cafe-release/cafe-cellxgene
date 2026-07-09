@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+
+if [[ -n "${CAFE_CELLXGENE_PYTHON:-}" ]]; then
+  PYTHON_BIN="${CAFE_CELLXGENE_PYTHON}"
+elif [[ -n "${CONDA_PREFIX:-}" && -x "${CONDA_PREFIX}/bin/python" && -x "${CONDA_PREFIX}/bin/cellxgene" ]]; then
+  PYTHON_BIN="${CONDA_PREFIX}/bin/python"
+elif [[ -x "/root/miniconda3/envs/cafe/bin/python" && -x "/root/miniconda3/envs/cafe/bin/cellxgene" ]]; then
+  PYTHON_BIN="/root/miniconda3/envs/cafe/bin/python"
+elif [[ -x "/root/miniconda3/envs/cellxgene/bin/python" && -x "/root/miniconda3/envs/cellxgene/bin/cellxgene" ]]; then
+  PYTHON_BIN="/root/miniconda3/envs/cellxgene/bin/python"
+else
+  PYTHON_BIN="python3"
+fi
+
+export CAFE_CELLXGENE_ROOT="${ROOT_DIR}"
+export PYTHONPATH="${ROOT_DIR}${PYTHONPATH:+:${PYTHONPATH}}"
+export MPLCONFIGDIR="${MPLCONFIGDIR:-/tmp/cafe-cellxgene-matplotlib}"
+mkdir -p "${MPLCONFIGDIR}"
+
+exec "${PYTHON_BIN}" -m cafe_cellxgene.cli "$@"
