@@ -60,6 +60,40 @@ function renderWithContext(overrides = {}) {
 }
 
 describe("TrajectorySetting", () => {
+  it("groups style controls under Preference setting and dispatches shared preference patches", () => {
+    renderWithContext();
+    const group = screen.getByRole("group", { name: "Preference setting" });
+    for (const label of [
+      "Show milestone nodes",
+      "Show milestone text",
+      "Show milestone color",
+      "Arrow size",
+      "Milestone edge color",
+      "Milestone node size",
+      "Milestone edge width",
+    ]) {
+      expect(group).toContainElement(screen.getByLabelText(label));
+    }
+    fireEvent.click(screen.getByLabelText("Show milestone text"));
+    expect(dispatchCafeAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ patch: { showMilestoneText: false } }),
+    );
+    fireEvent.click(screen.getByLabelText("Show milestone color"));
+    expect(dispatchCafeAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ patch: { showMilestoneColor: true } }),
+    );
+    fireEvent.change(screen.getByLabelText("Arrow size"), { target: { value: "16" } });
+    expect(dispatchCafeAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ patch: { arrowSize: 16 } }),
+    );
+    fireEvent.change(screen.getByLabelText("Milestone edge color"), {
+      target: { value: "#d0342c" },
+    });
+    expect(dispatchCafeAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ patch: { edgeColor: "#d0342c" } }),
+    );
+    expect(screen.queryByText(/Applies to the main panel/)).not.toBeInTheDocument();
+  });
   beforeEach(() => {
     dispatchCafeAction.mockClear();
   });
@@ -109,6 +143,10 @@ describe("TrajectorySetting", () => {
   });
 
   describe("Embedding Layout dropdown", () => {
+    it("matches X_ aliases to the actual option instead of falling back to the first layout", () => {
+      renderWithContext({ layoutChoice: { current: "X_pca", available: ["umap", "pca"] } });
+      expect(screen.getByLabelText("Embedding Layout").value).toBe("pca");
+    });
     it("renders with current layout selected", () => {
       renderWithContext();
       const select = screen.getByLabelText("Embedding Layout");
@@ -131,7 +169,7 @@ describe("TrajectorySetting", () => {
   describe("Plot Mode radios", () => {
     it("milestone is checked by default", () => {
       renderWithContext();
-      const milestoneRadio = screen.getByLabelText(/milestone/);
+      const milestoneRadio = screen.getByRole("radio", { name: "milestone" });
       expect(milestoneRadio).toBeChecked();
     });
 

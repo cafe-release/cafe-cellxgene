@@ -273,6 +273,12 @@ def _merge_method_trajectory_into_live_adata(trajectory_id: str, fadata: Any) ->
     if isinstance(prior_information, dict):
         cafe_container["prior_information"] = dict(prior_information)
 
+    from server.cafe_services.anndata_web import invalidate_anndata
+    from .adata import _clear_adata_runtime_caches
+
+    invalidate_anndata()
+    _clear_adata_runtime_caches()
+
 def _current_process_memory_kb() -> float:
     try:
         import resource
@@ -317,6 +323,43 @@ def _ensure_trajectory_resource_usage(fadata: Any, trajectory_id: str, resource_
     except Exception:
         pass
 
+
+def _prepare_method_dataset(fadata):
+    """Copy before restoring stable identities; never change host row positions."""
+    from server.cafe_services.anndata_web import _axis_names
+    live = _get_live_adata()
+    prepared = fadata.copy()
+    if not isinstance(prepared, type(fadata)):
+        prepared = type(fadata).from_anndata(prepared)
+    prepared.obs_names = _axis_names(live, "obs")
+    prepared.var_names = _axis_names(live, "var")
+    # Copy/conversion can serialize existing wrappers; restore their attribute API.
+    from .common import _restore_serialized_trajectory_wrappers
+    _restore_serialized_trajectory_wrappers(prepared)
+    return prepared
+
+
+def _project_method_trajectory(fadata, trajectory_id):
+    """Use Cafe's own waypoint projection, without creating static figures."""
+    import pandas as pd
+    from cafe.plot.plot_trajectory import project_waypoints
+    for basis, embedding in fadata.obsm.items():
+        if not str(basis).startswith("X_") or len(embedding.shape) != 2 or embedding.shape[1] < 2:
+            continue
+        positions = pd.DataFrame(embedding[:, :2], columns=["comp_1", "comp_2"])
+        positions["cell_id"] = fadata.obs_names
+        segments = project_waypoints(fadata, positions, {}, trajectory_id)["segments"]
+        milestones = segments.loc[segments["milestone_id"].notna()]
+        fadata.set_trajectory_embedding(segments, milestones, basis, trajectory_id)
+
+
+def _check_method_cancelled(job_id):
+    with _METHOD_JOB_LOCK:
+        job = _METHOD_JOBS[job_id]
+        if not job.get("cancelRequested"):
+            return False
+        job.update(status="cancelled", stage="cancelled", progress=100)
+        return True
 def _run_method_job(job_id: str, flask_app: Any) -> None:
     with flask_app.app_context():
         with _METHOD_JOB_LOCK:
@@ -350,8 +393,7 @@ def _run_method_job(job_id: str, flask_app: Any) -> None:
             if fadata is None:
                 raise RuntimeError(fadata_error or "Current Cellxgene dataset is unavailable.")
 
-            if hasattr(fadata, "copy"):
-                fadata = fadata.copy()
+            fadata = _prepare_method_dataset(fadata)
             fadata.id = job_id
             fadata.check_result_dir(os.path.join(tempfile.gettempdir(), ".cafe", job_id))
 
@@ -377,6 +419,12 @@ def _run_method_job(job_id: str, flask_app: Any) -> None:
                 _fallback_resource_usage(resource_start_time, resource_start_memory_kb),
             )
 
+            if _check_method_cancelled(job_id):
+                return
+            _set_method_job_progress(job_id, 75, "projecting_trajectory")
+            _project_method_trajectory(fadata, trajectory_id)
+            if _check_method_cancelled(job_id):
+                return
             _set_method_job_progress(job_id, 85, "merging_results")
             _merge_method_trajectory_into_live_adata(trajectory_id, fadata)
 
@@ -420,7 +468,7 @@ def _submit_method_job(payload: Dict[str, Any]) -> Dict[str, Any]:
 
     job_id = str(uuid.uuid4())
     if not trajectory_id:
-        trajectory_id = job_id
+        trajectory_id = f"{method_name}-{job_id[:8]}"
     now = datetime.utcnow().isoformat() + "Z"
     job = {
         "jobId": job_id,
@@ -440,6 +488,11 @@ def _submit_method_job(payload: Dict[str, Any]) -> Dict[str, Any]:
     }
 
     with _METHOD_JOB_LOCK:
+        history = getattr(_get_live_adata(), "uns", {}).get("cafe", {}).get("trajectory_history_dict", {})
+        active_ids = {item.get("trajectoryId") for item in _METHOD_JOBS.values()
+                      if item.get("status") in {"queued", "running", "cancel_requested"}}
+        if trajectory_id in history or trajectory_id in active_ids:
+            raise ValueError(f"Trajectory '{trajectory_id}' already exists.")
         _METHOD_JOBS[job_id] = job
 
     flask_app = current_app._get_current_object()

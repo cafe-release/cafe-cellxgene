@@ -68,35 +68,40 @@ function IntegrationPreview({ item }) {
   );
 }
 
-export default function Intergration({ integrations }) {
+export default function IntegrationCards({ integrations = [] }) {
+  const cards = [
+    { key: "grn", label: "Gene Regulatory Network" },
+    { key: "enrichment", label: "Enrichment" },
+    { key: "pathway", label: "Pathway" },
+  ].map((definition) => ({
+    enabled: false,
+    items: [],
+    message: "No stored result is available for the current selection.",
+    ...integrations.find((item) => item.key === definition.key),
+    ...definition,
+  }));
   return (
-    <CardSection title="Integration" defaultOpen={false} badge={`${integrations.length} sources`}>
-      {!integrations.length ? (
-        <div className="cafe-note">No integration results are available yet.</div>
-      ) : (
-        <div className="cafe-explorer-integration-grid">
-          {integrations.map((item) => (
-            <CardSection
-              key={item.key}
-              title={item.label}
-              defaultOpen={false}
-              badge={item.enabled ? "ready" : "unavailable"}
-              className="cafe-explorer-integration-card"
-            >
-              {item.enabled && (
-                <div className="cafe-note" style={{ marginTop: "8px" }}>
-                  Items: {item.itemCount ?? "n/a"}
-                  {item.source ? ` | Source: ${item.source}` : ""}
-                </div>
-              )}
-              <div className="cafe-note" style={{ marginTop: "8px" }}>
-                {item.message}
-              </div>
-              <IntegrationPreview item={item} />
-            </CardSection>
-          ))}
-        </div>
-      )}
-    </CardSection>
+    <>
+      {cards.map((item) => (
+        <CardSection
+          key={item.key}
+          title={item.label}
+          defaultOpen={false}
+          badge={item.enabled ? "ready" : "unavailable"}
+          className="cafe-explorer-integration-card"
+        >
+          {item.enabled && (
+            <div className="cafe-note" style={{ marginTop: "8px" }}>
+              Items: {item.itemCount ?? "n/a"}
+              {item.source ? ` | Source: ${item.source}` : ""}
+            </div>
+          )}
+          <div className="cafe-note" style={{ marginTop: "8px" }}>
+            {item.message}
+          </div>
+          <IntegrationPreview item={item} />
+        </CardSection>
+      ))}
+    </>
   );
 }

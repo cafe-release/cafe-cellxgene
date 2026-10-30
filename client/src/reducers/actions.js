@@ -14,6 +14,11 @@ export const CAFE_CONTEXT_SET = "cafe/context/set";
 export const CAFE_CONTEXT_PATCH = "cafe/context/patch";
 export const CAFE_ACTIVE_TAB_SET = "cafe/activeTab/set";
 export const CAFE_MODULES_SET = "cafe/modules/set";
+export const CAFE_ANNDATA_SET = "cafe/annData/set";
+
+export function setCafeAnnData(payload) {
+  return { type: CAFE_ANNDATA_SET, payload };
+}
 
 export function setCellxgeneLayoutChoice(layoutChoice, currentDimNames) {
   return {

@@ -69,6 +69,8 @@ describe("module layout panels", () => {
 
     await waitFor(() => expect(screen.getByText("Prior Knowledge")).toBeInTheDocument());
     expect(screen.queryByText("Dataset Overview")).not.toBeInTheDocument();
+    const cards = Array.from(document.querySelectorAll(".cafe-card"));
+    expect(cards[cards.length - 1]).toHaveTextContent("AnnData-Web validation");
   });
 
   it("renders Method sections as collapsible cards with organized parameter groups", async () => {
@@ -93,7 +95,12 @@ describe("module layout panels", () => {
     const parameterCard = screen.getByText("Parameters").closest(".cafe-card");
 
     expect(screen.getAllByText(/[▾▸]/).length).toBeGreaterThanOrEqual(2);
-    expect(within(parameterCard).getAllByText("Runtime").length).toBeGreaterThanOrEqual(1);
+    const toolbar = screen.getByRole("group", { name: "Method execution" });
+    expect(within(toolbar).getByLabelText("Select method")).toBeInTheDocument();
+    expect(within(toolbar).getByLabelText("Runtime")).toBeInTheDocument();
+    expect(within(toolbar).getByRole("button", { name: "Submit Job" })).toBeInTheDocument();
+    expect(within(parameterCard).queryByText("Runtime")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Submit Job" })).toHaveLength(1);
     expect(within(parameterCard).getByText("Method Parameters")).toBeInTheDocument();
     expect(within(parameterCard).getByLabelText("Cluster key *")).toBeInTheDocument();
   });
@@ -121,7 +128,6 @@ describe("module layout panels", () => {
       methodName: "slingshot",
       backendName: "python_function",
       parameters: { cluster_key: "clusters" },
-      trajectoryId: "slingshot",
     });
     const jobCard = screen.getByText("Job").closest(".cafe-card");
     expect(within(jobCard).getByText("job-1")).toBeInTheDocument();
@@ -233,16 +239,21 @@ describe("module layout panels", () => {
     expect(screen.queryByText("Trends")).not.toBeInTheDocument();
     expect(screen.queryByText("Drivers")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Refresh" })).not.toBeInTheDocument();
-    expect(screen.getByText("Driver Gene")).toBeInTheDocument();
-    expect(screen.getByText("Integration")).toBeInTheDocument();
+    const downstream = screen.getByText("Downstream Analysis").closest(".cafe-card");
+    expect(within(downstream).getByText("Driver Gene")).toBeInTheDocument();
+    expect(within(downstream).getByText("Gene Regulatory Network")).toBeInTheDocument();
+    expect(within(downstream).getByText("Enrichment")).toBeInTheDocument();
+    expect(within(downstream).getByText("Pathway")).toBeInTheDocument();
+    expect(screen.queryByText("Integration")).not.toBeInTheDocument();
   });
 
-  it("keeps Agent templates inside the Conversation panel", () => {
+  it("keeps supported local views inside the Agent Local Preview panel", () => {
     renderWithStore(<Agent />);
 
     expect(screen.queryByText("Analysis Templates")).not.toBeInTheDocument();
-    const conversationCard = screen.getByText("Conversation").closest(".cafe-card");
+    const conversationCard = screen.getByText("Agent · Local Preview").closest(".cafe-card");
     expect(within(conversationCard).getByText("Trajectory Overview")).toBeInTheDocument();
-    expect(within(conversationCard).getByText("Driver Gene Analysis")).toBeInTheDocument();
+    expect(within(conversationCard).getByText("Stored Metrics")).toBeInTheDocument();
+    expect(within(conversationCard).getByText("Preview Limitations")).toBeInTheDocument();
   });
 });

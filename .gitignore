@@ -14,6 +14,15 @@ client/node_modules/
 node_modules/
 dist/
 client/dist/
+# Generated source maps and incremental compiler metadata
+*.js.map
+*.css.map
+*.tsbuildinfo
+# Local downloaded/build artifacts (not project sources or documentation images)
+/downloads/
+/artifacts/
+# Generated release bundles; npm run build regenerates them locally and in CI.
+/cafe_cellxgene/assets/frontend/
 
 # Local runtime and temp files
 .cafe/
@@ -53,6 +62,10 @@ coverage/
 
 # pypi middle file
 *.whl
+*.egg
+*.egg-info/
+*.dist-info/
+.eggs/
 build/
 cafe_cellxgene.egg-info/
 dist-pypi

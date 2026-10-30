@@ -282,6 +282,9 @@ dev_main() {
   # Keep a fallback static asset path in place for non-HMR installations.
   mkdir -p "${cellxgene_source_root}/server/common/web/static"
   cp -sfn "${ROOT_DIR}/dist/cafe-plugin.js" "${cellxgene_source_root}/server/common/web/static/cafe-plugin.js"
+  # Async chunks must be served beside the main bundle in non-HMR mode.
+  find "${ROOT_DIR}/dist" -maxdepth 1 -name '*.cafe-plugin.js' \
+    -exec cp -sfn {} "${cellxgene_source_root}/server/common/web/static/" \;
 
   # Launch host backend/frontend in background.
   echo "[DEV] Launch backend and frontend (background)"

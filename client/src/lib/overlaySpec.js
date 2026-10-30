@@ -6,9 +6,8 @@ const finiteOrNull = (value) => {
 export function normalizeOverlaySpec(spec = {}) {
   const nodes = Array.isArray(spec.nodes) ? spec.nodes : [];
   const edges = Array.isArray(spec.edges) ? spec.edges : [];
-  const waypointSegments = spec.waypointSegments && typeof spec.waypointSegments === "object"
-    ? spec.waypointSegments
-    : {};
+  const waypointSegments =
+    spec.waypointSegments && typeof spec.waypointSegments === "object" ? spec.waypointSegments : {};
 
   return {
     trajectory: String(spec.trajectory || ""),
@@ -29,6 +28,7 @@ export function normalizeOverlaySpec(spec = {}) {
         source: String(edge.source || ""),
         target: String(edge.target || ""),
         label: String(edge.label || edge.id || ""),
+        directed: edge.directed === true,
       }))
       .filter((edge) => edge.source && edge.target),
     waypointSegments: Object.fromEntries(

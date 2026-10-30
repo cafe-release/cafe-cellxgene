@@ -241,6 +241,7 @@ def _hash_project_assets(hasher: "hashlib._Hash", project_root: Path, bundle_pat
         project_root / "server" / "cafe_api.py",
         project_root / "scripts" / "inject_client.html",
         bundle_path,
+        *sorted(bundle_path.parent.glob("*.cafe-plugin.js")),
         *sorted((project_root / "server" / "cafe_util").glob("*.py")),
         *sorted((project_root / "server" / "cafe_services").glob("*.py")),
     ]
@@ -366,6 +367,11 @@ def _copy_frontend_bundle(project_root: Path, overlay_root: Path, bundle_path: s
     if target.exists():
         target.unlink()
     shutil.copy2(source, target)
+    for chunk in source.parent.glob("*.cafe-plugin.js"):
+        chunk_target = static_dir / chunk.name
+        if chunk_target.exists() or chunk_target.is_symlink():
+            chunk_target.unlink()
+        shutil.copy2(chunk, chunk_target)
 
 
 def _default_bundle_path(project_root: Path) -> Path:

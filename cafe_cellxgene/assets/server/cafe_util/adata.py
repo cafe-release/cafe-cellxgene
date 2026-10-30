@@ -361,6 +361,8 @@ def _build_benchmark_rows(trajectory_history: Dict[str, Any]) -> Tuple[List[Dict
         metric_dict = payload.get("metric_dict", {}) if isinstance(payload, dict) else {}
         resource_metric_keys = _available_resource_metric_keys(payload)
         row: Dict[str, Any] = {"id": trajectory_name}
+        if isinstance(payload, dict) and payload.get("benchmark_provenance"):
+            row["provenance"] = _to_json_value(payload["benchmark_provenance"])
         if isinstance(metric_dict, dict):
             for key, value in metric_dict.items():
                 if key in {"time", "memory"} and key not in resource_metric_keys:
@@ -818,6 +820,11 @@ def _resolve_selection(
     entry = trajectory_history[trajectory_name]
     layout_names = _layout_names(entry)
     requested_layout_text = str(requested_layout or "").strip()
+    layout_key = lambda name: str(name).removeprefix("X_").lower()
+    requested_layout_text = next(
+        (name for name in layout_names if layout_key(name) == layout_key(requested_layout_text)),
+        requested_layout_text,
+    )
     layout_name = requested_layout_text or _best_default(layout_names, ["umap", "tsne", "pca"])
     if not layout_name and layout_names:
         layout_name = _best_default(layout_names, ["umap", "tsne", "pca"])

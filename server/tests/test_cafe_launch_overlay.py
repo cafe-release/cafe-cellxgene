@@ -16,6 +16,23 @@ from cafe_cellxgene.cli import build_launch_env, build_launch_argv, find_project
 from cafe_cellxgene.overlay import _python_env_without_paths, prepare_cached_overlay, prepare_overlay  # noqa: E402
 
 
+def test_overlay_copies_and_hashes_lazy_frontend_chunks(tmp_path):
+    from cafe_cellxgene.overlay import _copy_frontend_bundle, build_overlay_cache_key
+    host = tmp_path / "host"
+    project = tmp_path / "project"
+    overlay = tmp_path / "overlay"
+    write_fake_cellxgene_host(host)
+    write_fake_cafe_project(project)
+    bundle = project / "dist" / "cafe-plugin.js"
+    chunk = project / "dist" / "663.cafe-plugin.js"
+    chunk.write_text("lazy-v1")
+    before = build_overlay_cache_key(host_root=host, project_root=project, bundle_path=bundle)
+    _copy_frontend_bundle(project, overlay, bundle)
+    assert (overlay / "server/common/web/static/663.cafe-plugin.js").read_text() == "lazy-v1"
+    chunk.write_text("lazy-v2")
+    assert build_overlay_cache_key(host_root=host, project_root=project, bundle_path=bundle) != before
+
+
 def write_fake_cellxgene_host(root: Path) -> None:
     app_py = root / "server" / "app" / "app.py"
     app_py.parent.mkdir(parents=True)

@@ -21,37 +21,50 @@ function hasHostBridge() {
 }
 
 function frameFromSvg(svg) {
+  const transform = svg.getScreenCTM?.();
   return {
     width: Number(svg.getAttribute("width") || svg.clientWidth || 0),
     height: Number(svg.getAttribute("height") || svg.clientHeight || 0),
+    modelSpace: svg.getAttribute("data-coordinate-space") === "host-model",
+    pixelsPerUnit: transform ? Math.hypot(transform.a, transform.b) : 1,
   };
 }
 
+let overlayRequest = 0;
+export const layoutKey = (name) =>
+  String(name || "")
+    .replace(/^X_/i, "")
+    .toLowerCase();
+
 export async function refreshHostOverlay() {
+  const requestId = ++overlayRequest;
   const bridge = window.CafeHostBridge;
   if (!bridge || typeof bridge.getState !== "function") {
     return;
   }
 
-  const state = bridge.getState() || {};
+  const hostState = bridge.getState() || {};
+  const state = cafeStore.getState();
+  const overlayHost = window.CafeOverlayHost || bridge;
   if (!state.trajectory?.showTrajectory) {
-    if (typeof bridge.clearOverlay === "function") {
-      bridge.clearOverlay();
+    if (typeof overlayHost.clearOverlay === "function") {
+      overlayHost.clearOverlay();
     }
     return;
   }
 
-  if (typeof bridge.getOverlayRoot !== "function") {
+  if (typeof overlayHost.getOverlayRoot !== "function") {
     return;
   }
-  const svg = bridge.getOverlayRoot();
+  const svg = overlayHost.getOverlayRoot();
   if (!svg) {
     return;
   }
 
-  const trajectory = state.trajectoryChoice?.current || state.trajectory?.trajectoryName || "";
-  const layout = state.layoutChoice?.current || state.cellxgene?.layoutChoice?.current || "";
+  const trajectory = state.trajectory?.trajectoryName || "";
+  const layout = hostState.layoutChoice?.current || state.cellxgene?.layoutChoice?.current || "";
   const spec = await fetchOverlaySpec({ trajectory, layout });
+  if (requestId !== overlayRequest) return;
   drawTrajectoryOverlay(svg, spec, frameFromSvg(svg), state.trajectory || {});
   svg.style.display = "";
 }
@@ -80,7 +93,7 @@ function syncLayoutFromHost() {
   const hostState = window.CafeHostBridge.getState() || {};
   const nextLayout = hostState?.layoutChoice?.current || "";
   const currentLayout = cafeStore.getState()?.cellxgene?.layoutChoice?.current || "";
-  if (!nextLayout || nextLayout === currentLayout) {
+  if (!nextLayout || layoutKey(nextLayout) === layoutKey(currentLayout)) {
     return;
   }
 
@@ -101,7 +114,13 @@ export function subscribeBridgeState(listener) {
     return () => {};
   }
 
-  const notify = () => listener(createBridgeState());
+  const redraw = () => {
+    refreshHostOverlay().catch(() => window.CafeOverlayHost?.clearOverlay?.());
+  };
+  const notify = () => {
+    listener(createBridgeState());
+    redraw();
+  };
   const unsubscribeStore = cafeStore.subscribe(notify);
   let unsubscribeHost = () => {};
 
@@ -113,9 +132,11 @@ export function subscribeBridgeState(listener) {
   }
 
   notify();
+  window.addEventListener("cafe:hostbridge:state", notify);
   return () => {
     unsubscribeStore();
     unsubscribeHost();
+    window.removeEventListener("cafe:hostbridge:state", notify);
   };
 }
 
@@ -152,16 +173,27 @@ export function dispatchCafeAction(action) {
   const bridge = window.CafeHostBridge;
 
   const safeDispatch = (payload) => {
-    try { bridge.dispatch(payload); } catch (e) { /* ignore */ }
+    try {
+      bridge.dispatch(payload);
+    } catch (e) {
+      /* ignore */
+    }
   };
 
   // Bidirectional sync: propagate plugin actions to host Redux
   if (action.type === CELLXGENE_LAYOUT_CHOICE_SET) {
-    safeDispatch({ type: "set layout choice", layoutChoice: action.layoutChoice });
+    safeDispatch({
+      type: "set layout choice",
+      layoutChoice: String(action.layoutChoice || "").replace(/^X_/i, ""),
+    });
   }
 
   if (action.type === CAFE_TRAJECTORY_NAME_SET) {
-    safeDispatch({ type: "cafe/trajectoryChoice/set", trajectoryChoice: action.trajectoryName, available: action.available });
+    safeDispatch({
+      type: "cafe/trajectoryChoice/set",
+      trajectoryChoice: action.trajectoryName,
+      available: action.available,
+    });
   }
 
   if (action.type === CAFE_TRAJECTORY_VISIBILITY_SET) {
@@ -199,6 +231,6 @@ export function dispatchCafeAction(action) {
       CAFE_TRAJECTORY_UPDATE,
     ].includes(action.type)
   ) {
-    refreshHostOverlay();
+    refreshHostOverlay().catch(() => (window.CafeOverlayHost || bridge).clearOverlay?.());
   }
 }

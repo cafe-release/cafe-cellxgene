@@ -122,6 +122,12 @@ describe("cafeStore", () => {
     expect(connect).toHaveBeenCalledWith(
       expect.objectContaining({ name: "cafe-cellxgene" }),
     );
+    const data = { obs: { clusters: ["A", "B"] }, var: {}, uns: {} };
+    freshStore.dispatch({ type: "cafe/annData/set", payload: data });
+    expect(connect.mock.results[0].value.send).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: "cafe/annData/set" }),
+      expect.objectContaining({ annData: data }),
+    );
   });
 
   it("does not expose the removed legacy cafe reducer path", () => {

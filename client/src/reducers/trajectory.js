@@ -9,11 +9,17 @@ import {
   CAFE_TRAJECTORY_EDGE_WIDTH_SET,
 } from "./actions";
 
+import { defaultTrajectoryStyle } from "../lib/trajectoryStyle";
+
 export const initialTrajectoryState = {
+  ...defaultTrajectoryStyle,
   trajectoryName: "",
   available: [],
   preview: null,
   showTrajectory: false,
+  showMilestones: true,
+  previewStatus: "idle",
+  previewError: "",
   anchorTrajectory: false,
   trajectoryType: "milestone",
   nodeSize: 2.5,
@@ -34,6 +40,13 @@ function applyPatch(state, patch) {
   const keys = [
     "trajectoryName",
     "showTrajectory",
+    "showMilestones",
+    "showMilestoneText",
+    "showMilestoneColor",
+    "arrowSize",
+    "edgeColor",
+    "previewStatus",
+    "previewError",
     "anchorTrajectory",
     "trajectoryType",
     "nodeSize",

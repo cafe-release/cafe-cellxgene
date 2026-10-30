@@ -169,6 +169,9 @@ class TestOverlaySpec:
         assert data["diagnostics"]["ok"] is False
 
     def test_overlay_spec_returns_nodes_from_stored_embedding(self, client_with_data):
+        import numpy as np
+        from flask import current_app
+        current_app.data_adaptor.data.obsm = {"X_umap": np.array([[0., 0.], [100., 100.]])}
         resp = client_with_data.get("/api/cafe/trajectory/overlay-spec?trajectory=ref&layout=umap")
 
         assert resp.status_code == 200
@@ -177,6 +180,7 @@ class TestOverlaySpec:
         assert data["layout"] == "umap"
         assert data["source"]["kind"] == "stored-trajectory-embedding"
         assert len(data["nodes"]) == 2
+        assert data["coordinateSpace"] == "normalized"
 
 
 class TestGatewayStatus:

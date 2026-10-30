@@ -120,6 +120,17 @@ export async function fetchMethodCatalog() {
   return cachedGet("/method/catalog");
 }
 
+export async function runBenchmark(payload) {
+  const response = await post("/benchmark/run", payload);
+  clearCafeApiCache();
+  return response.data;
+}
+
+export async function queryAgent(payload, options = {}) {
+  const response = await api.post("/agent/query", payload, options);
+  return response.data;
+}
+
 export async function prefetchModuleData(selection = {}) {
   const trajectory = selection.trajectory || "";
   const layout = selection.layout || "";

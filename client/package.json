@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "build": "webpack --mode production",
+    "postbuild": "node scripts/syncFrontendAssets.js",
     "dev": "webpack serve --mode development --env hmr",
     "test": "jest",
     "test:watch": "jest --watch",
@@ -15,6 +16,7 @@
   "dependencies": {
     "axios": "^1.15.2",
     "cytoscape": "^3.33.3",
+    "danfojs": "1.2.0",
     "react": "^18.2.0",
     "react-cytoscapejs": "^2.0.0",
     "react-dom": "^18.2.0",

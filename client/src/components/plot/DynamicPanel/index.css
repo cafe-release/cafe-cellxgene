@@ -156,6 +156,7 @@
 }
 
 .cafe-dynamics-slider-value {
+  font-size: 12px;
   flex: 0 0 30px;
   color: #47607a;
   white-space: nowrap;
@@ -171,6 +172,32 @@
 
 .cafe-subsection-title {
   margin: 0 0 8px;
+}
+
+.cafe-preferences {
+  border: 0;
+  min-width: 0;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.cafe-preferences legend {
+  font-size: 16px;
+  font-weight: 700;
+  color: #2f4d6f;
+  margin-bottom: 10px;
+}
+
+.cafe-preferences .cafe-dynamics-show-toggle {
+  margin-left: 0;
+  justify-self: start;
+}
+
+.cafe-preferences input[type="color"] {
+  width: 44px;
+  height: 28px;
+  padding: 2px;
+  cursor: pointer;
 }
 
 .cafe-dynamics-preview-panel svg {

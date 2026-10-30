@@ -4,7 +4,8 @@ import { connect } from "react-redux";
 import { fetchExplorerSummary } from "../../lib/api";
 import Benchmark from "./Benchmark";
 import DriverGene from "./DriverGene";
-import Intergration from "./Intergration";
+import IntegrationCards from "./IntegrationCards";
+import { CardSection } from "../common";
 
 // ---- pure helper functions ----
 
@@ -97,7 +98,11 @@ class Explorer extends React.Component {
       return nextSummary;
     } catch (err) {
       if (!this._cancelled)
-        this.setState({ error: err?.message || "Failed to load Explorer summary", loading: false, loadingHeavy: false });
+        this.setState({
+          error: err?.message || "Failed to load Explorer summary",
+          loading: false,
+          loadingHeavy: false,
+        });
       return null;
     }
   }
@@ -168,8 +173,7 @@ class Explorer extends React.Component {
     };
     const handleRemoveGene = (gene) =>
       this.setState((prev) => ({ selectedGenes: prev.selectedGenes.filter((g) => g !== gene) }));
-    const handleGeneSearch = () =>
-      this.setState({ geneQuery: geneQueryInput.trim() });
+    const handleGeneSearch = () => this.setState({ geneQuery: geneQueryInput.trim() });
     const handleClearSearch = () => this.setState({ geneQuery: "", geneQueryInput: "" });
 
     return (
@@ -188,6 +192,8 @@ class Explorer extends React.Component {
         <Benchmark
           metricKeys={metricKeys}
           rows={visibleRows}
+          trajectoryIds={benchmarkRows.map((row) => row.id)}
+          onComplete={() => this._loadSummary({ includeHeavy: false, showLoading: false })}
           searchText={searchText}
           sortMetric={sortMetric}
           sortDirection={sortDirection}
@@ -196,22 +202,24 @@ class Explorer extends React.Component {
           onSortDirectionChange={(value) => this.setState({ sortDirection: value })}
         />
 
-        <DriverGene
-          driverGenes={driverGenes}
-          geneSelection={geneSelection}
-          geneTrends={geneTrends}
-          selectedGenes={selectedGenes}
-          geneQueryInput={geneQueryInput}
-          trendScale={trendScale}
-          onGeneQueryInputChange={(value) => this.setState({ geneQueryInput: value })}
-          onGeneSearch={handleGeneSearch}
-          onClearSearch={handleClearSearch}
-          onAddGene={handleAddGene}
-          onRemoveGene={handleRemoveGene}
-          onTrendScaleChange={(value) => this.setState({ trendScale: value })}
-        />
+        <CardSection title="Downstream Analysis" defaultOpen badge="4 modules">
+          <DriverGene
+            driverGenes={driverGenes}
+            geneSelection={geneSelection}
+            geneTrends={geneTrends}
+            selectedGenes={selectedGenes}
+            geneQueryInput={geneQueryInput}
+            trendScale={trendScale}
+            onGeneQueryInputChange={(value) => this.setState({ geneQueryInput: value })}
+            onGeneSearch={handleGeneSearch}
+            onClearSearch={handleClearSearch}
+            onAddGene={handleAddGene}
+            onRemoveGene={handleRemoveGene}
+            onTrendScaleChange={(value) => this.setState({ trendScale: value })}
+          />
 
-        <Intergration integrations={integrations} />
+          <IntegrationCards integrations={integrations} />
+        </CardSection>
       </div>
     );
   }

@@ -258,26 +258,27 @@
 
   function ensureOverlayRoot() {
     const target = hostGraphTarget();
-    if (!target || !target.frameElement) {
+    if (!target || target.frameElement.id !== "model-transformation-group") {
       return null;
     }
     let overlayRoot = document.getElementById(overlayRootId);
-    if (!overlayRoot || overlayRoot.parentNode !== document.body) {
+    if (!overlayRoot || overlayRoot.parentNode !== target.frameElement) {
       if (overlayRoot && overlayRoot.parentNode) {
         overlayRoot.parentNode.removeChild(overlayRoot);
       }
-      overlayRoot = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      overlayRoot = document.createElementNS("http://www.w3.org/2000/svg", "g");
       overlayRoot.setAttribute("id", overlayRootId);
       overlayRoot.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-      overlayRoot.style.position = "fixed";
+      overlayRoot.setAttribute("data-coordinate-space", "host-model");
       overlayRoot.style.left = "0";
       overlayRoot.style.top = "0";
       overlayRoot.style.pointerEvents = "none";
       overlayRoot.style.zIndex = "30";
       overlayRoot.style.display = "none";
-      document.body.appendChild(overlayRoot);
+      target.frameElement.appendChild(overlayRoot);
     }
-    updateOverlayFrame(overlayRoot, target.frameElement, target.svgRoot);
+    overlayRoot.setAttribute("width", target.svgRoot.getAttribute("width") || target.svgRoot.clientWidth);
+    overlayRoot.setAttribute("height", target.svgRoot.getAttribute("height") || target.svgRoot.clientHeight);
     return overlayRoot;
   }
 
@@ -345,6 +346,8 @@
     }, 1200);
   }
 
+  // This narrow DOM capability survives replacement of the host Redux bridge.
+  window.CafeOverlayHost = { getOverlayRoot: ensureOverlayRoot, clearOverlay };
   window.CafeHostBridge = {
     getState: function () {
       syncHostLayoutChoice();

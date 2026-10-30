@@ -6,8 +6,10 @@ import os
 from flask import Blueprint, abort, current_app, jsonify, make_response, request, send_file
 
 from server.cafe_services.cache import resolve_cafe_cache_dir, scan_cache_subdirs
+from server.cafe_services.anndata_web import anndata_web_bp
+from server.cafe_services.benchmark import benchmark_bp
 from server.cafe_services.manifest import build_manifest_payload
-from server.cafe_services.trajectory import build_empty_overlay_spec, build_overlay_spec, build_preview_from_overlay_spec
+from server.cafe_services.trajectory import build_empty_overlay_spec, build_overlay_spec, build_preview_from_overlay_spec, build_host_overlay_spec
 
 from .cafe_util import (
     _build_debug_source_payload,
@@ -44,6 +46,8 @@ from .cafe_util.perf import (
 )
 
 cafe_bp = Blueprint("cafe", __name__, url_prefix="/api/cafe")
+cafe_bp.register_blueprint(anndata_web_bp)
+cafe_bp.register_blueprint(benchmark_bp)
 cafe_pages_bp = Blueprint("cafe_pages", __name__)
 
 
@@ -332,79 +336,13 @@ def _static_plot_cache_name(view: str, trajectory_name: str, layout_name: str, o
 
 @cafe_bp.route("/agent/query", methods=["POST"])
 def agent_query():
-    """Accept an LLM-style query about cell fate analysis and return a response."""
-    import os as _os
+    """Default to a local read-only answer, regardless of configured model credentials."""
+    from server.cafe_services.agent import answer_agent_query
 
-    payload = request.get_json(silent=True) or {}
-    query = str(payload.get("query", "")).strip()
-    if not query:
-        return make_response(jsonify({"status": "error", "message": "Empty query"}), 400)
-
-    # Build a rich context summary to include with the prompt
     try:
-        from .cafe_util.data import _build_data_summary
-        from .cafe_util.adata import _load_effective_trajectory_history
-    except ImportError:
-        from cafe_util.data import _build_data_summary
-        from cafe_util.adata import _load_effective_trajectory_history
-
-    data_summary = _build_data_summary() or {}
-    trajectories = data_summary.get("trajectories", [])
-    prior_info = data_summary.get("fateAnnData", {}).get("priorInformation", {})
-    dataset = data_summary.get("dataset", {})
-
-    context_text = f"""Dataset: {dataset.get('name', 'unknown')}
-Shape: {dataset.get('shape', {}).get('nObs', '?')} cells × {dataset.get('shape', {}).get('nVars', '?')} genes
-Trajectories available: {', '.join([t.get('displayName', t.get('id', '?')) for t in trajectories[:10]])}
-Prior knowledge: {str(prior_info)[:500]}
-"""
-
-    api_key = _os.environ.get("CAFE_LLM_API_KEY", "")
-    api_base = _os.environ.get("CAFE_LLM_API_BASE", "https://api.openai.com/v1")
-    model = _os.environ.get("CAFE_LLM_MODEL", "")
-
-    if api_key and model:
-        # Use LLM API
-        try:
-            import requests as _requests
-            resp = _requests.post(
-                f"{api_base}/chat/completions",
-                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-                json={
-                    "model": model,
-                    "messages": [
-                        {"role": "system", "content": f"You are Cafe Agent, an expert in single-cell RNA-seq cell fate trajectory analysis. Answer questions based on the provided dataset context.\n\nDataset Context:\n{context_text}"},
-                        {"role": "user", "content": query},
-                    ],
-                    "max_tokens": 800,
-                    "temperature": 0.7,
-                },
-                timeout=30,
-            )
-            if resp.status_code == 200:
-                body = resp.json()
-                answer = body.get("choices", [{}])[0].get("message", {}).get("content", "No response.")
-                return make_response(jsonify({"status": "ok", "response": answer}), 200)
-            else:
-                current_app.logger.warning("LLM API error: %s %s", resp.status_code, resp.text[:200])
-        except Exception as exc:
-            current_app.logger.warning("LLM API call failed: %s", exc)
-
-    # Fallback: return a structured response based on available data
-    import json as _json
-    lower_q = query.lower()
-    if "trajectory" in lower_q or "overview" in lower_q:
-        answer = f"The dataset '{dataset.get('name', 'unknown')}' contains {len(trajectories)} trajectories: {', '.join([t.get('displayName', t.get('id', '?')) for t in trajectories])}. Each trajectory represents a cell fate lineage inferred from single-cell transcriptomics data."
-    elif "driver" in lower_q or "gene" in lower_q:
-        answer = "Driver genes are identified based on their differential expression along trajectory branches. To get specific driver gene results, run the Explorer > Drivers analysis for the trajectory of interest."
-    elif "benchmark" in lower_q or "method" in lower_q:
-        answer = f"The current dataset has {len(trajectories)} trajectories available for benchmarking. Visit the Explorer > Benchmark tab to view metric comparisons and Explorer > Comparison for cross-method rankings."
-    elif "next" in lower_q or "suggest" in lower_q:
-        answer = "Suggested next steps:\n1. Run driver gene analysis to identify key regulators\n2. Compare trajectory methods in Explorer > Comparison\n3. Check gene expression trends along pseudotime in Explorer > Trends\n4. Export the trajectory package for offline analysis"
-    else:
-        answer = f"I'm Cafe Agent, here to help with cell fate trajectory analysis. The current dataset '{dataset.get('name', 'unknown')}' has {len(trajectories)} trajectories. You can ask about trajectories, driver genes, benchmark metrics, method comparison, or suggested next steps."
-
-    return make_response(jsonify({"status": "ok", "response": answer, "fallback": not (api_key and model)}), 200)
+        return jsonify(answer_agent_query(request.get_json(silent=True) or {})), 200
+    except ValueError as error:
+        return jsonify(status="error", message=str(error)), 400
 
 
 @cafe_bp.route("/trajectory/spec", methods=["GET"])
@@ -430,7 +368,7 @@ def get_trajectory_overlay_spec():
             layout=layout_name,
         )
     else:
-        payload = build_overlay_spec(entry, layout_name, trajectory_name)
+        payload = build_host_overlay_spec(entry, layout_name, trajectory_name, current_app.data_adaptor.data)
     return make_response(jsonify(payload), 200)
 
 
@@ -577,6 +515,10 @@ def import_trajectory():
     except ImportError:
         from cafe_util.adata import _clear_adata_runtime_caches
     _clear_adata_runtime_caches()
+
+    if imported:
+        from server.cafe_services.anndata_web import invalidate_anndata
+        invalidate_anndata()
 
     return make_response(jsonify({
         "status": "ok",

@@ -1,4 +1,5 @@
 import React from "react";
+import AnnDataValidation from "./annDataValidation";
 
 import { CardSection, EmptyState, InfoGrid, StatusBadge } from "../common";
 import { fetchDataSummary, fetchCafeCache, importTrajectory } from "../../lib/api";
@@ -166,6 +167,7 @@ class Data extends React.Component {
             { label: "Dataset File", value: source.datasetFileName },
           ]} />
         </CardSection>
+        <AnnDataValidation />
       </div>
     );
   }

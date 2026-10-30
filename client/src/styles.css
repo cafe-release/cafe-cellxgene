@@ -925,7 +925,25 @@
 }
 
 .cafe-method-selector select {
-  max-width: 420px;
+  width: 100%;
+  max-width: none;
+}
+
+.cafe-method-toolbar {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.cafe-method-toolbar .cafe-field {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.cafe-method-toolbar > .cafe-btn {
+  flex: 0 0 auto;
+  min-height: 34px;
 }
 
 /* ---- Agent module ---- */

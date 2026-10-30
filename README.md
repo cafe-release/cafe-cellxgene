@@ -1,200 +1,98 @@
 # cafe-cellxgene
 
-`cafe-cellxgene` is a non-invasive CAFE trajectory visualization plugin for
-CELLxGENE. It starts native `cellxgene launch` with a lightweight runtime overlay,
-so users can add CAFE trajectory tools without modifying the installed CELLxGENE
-source tree or pinning to one specific CELLxGENE version.
+CAFE trajectory visualization and analysis tools in a floating CELLxGENE plugin
+window. The CLI launches a patched runtime copy (overlay), leaving the installed
+CELLxGENE source unchanged. Compatibility still depends on the host version.
 
 ![cafe-cellxgene](docs/images/cafe-cellxgene.png)
 
-## Features
+## 📋 Current features
 
-- Plugin-style integration with native CELLxGENE.
-- Pip-installable Python launcher: `cafe-cellxgene`.
-- Main modules for Plot, Data, Method, Explorer, and Agent.
-- Dynamic trajectory overlay controls for the CELLxGENE main panel.
-- Static CAFE plot rendering and export helpers.
-- Method execution jobs with progress, logs, cancel, and result retrieval.
-- Data and Explorer summaries optimized with lightweight loading and runtime caches.
-- Optional API performance monitor at `/perf`.
+| Module | Available now |
+| --- | --- |
+| Plot | Main-panel trajectory overlay and synchronized preview; shared Preference setting for solid milestone nodes, labels, fixed-palette colors, node size, edge width/color and arrow size; static plots |
+| Data | Prior information, trajectory history, embeddings, cache import and exports; optional AnnData-Web validation card |
+| Method | Method/runtime selection, parameter forms, job status/logs/cancellation and result visualization; availability depends on installed runtimes |
+| Explorer | Explicit pseudotime Spearman benchmark with a reference/root; Downstream Analysis groups Driver Gene, GRN, Enrichment and Pathway views |
+| Agent | **Local Preview** of stored structure, metrics and limitations; not a reasoning agent or autonomous analysis workflow |
 
-## Requirements
+New trajectory/benchmark results are kept in the live session. Export them from
+Data when needed; the input `.h5ad` is not automatically overwritten. Downstream
+cards do not imply a complete GRN, enrichment or pathway workflow is implemented.
 
-- Python 3.10+
-- A working CELLxGENE installation in the same Python environment
-- A CAFE-compatible `.h5ad` dataset
-- Node.js/npm only when rebuilding the frontend bundle from source
+## 🔧 Quick start
 
-`cafe-cellxgene` intentionally does not declare `cellxgene` as a Python
-dependency. Install and manage CELLxGENE yourself, then use this package as a
-launcher/plugin layer.
+Use Python 3.10+ with working CELLxGENE and Cafe installations in the same
+environment. These dependencies are not installed by this launcher. For stored
+trajectory visualization, use a Cafe/FateAnnData `.h5ad` with trajectory results.
 
-## Installation
-
-From a local checkout:
+Install this plugin from the repository in that environment:
 
 ```bash
-pip install -e .
+# Source checkout: Node.js/npm required once to generate release assets.
+npm --prefix client ci
+npm --prefix client run build
+python -m pip install -e .
 ```
 
-After publishing to PyPI:
+### 1. Command line: launch a saved dataset
 
 ```bash
-pip install cafe-cellxgene
+cafe-cellxgene launch /path/to/dataset.h5ad --port 5006
 ```
 
-## Quick Start
+Open [localhost:5006](http://localhost:5006/) and click **Cafe Plugins**.
+The installed launcher uses the bundled assets. Installing a prebuilt wheel does
+not require Node.js; a fresh Git clone needs the build above. Normal CELLxGENE
+launch options are passed through.
 
-Launch a dataset exactly like a native CELLxGENE workflow, with the CAFE plugin
-injected at runtime:
+### 2. Python / Notebook: launch an existing FateAnnData
+
+Use a Cafe version supporting `wait=False` in the notebook kernel environment:
+
+```python
+import cafe
+
+# fadata is an existing cafe.data.FateAnnData with trajectory results.
+# If its trajectory has no saved UMAP projection, prepare it once:
+cafe.plot.plot_trajectory(fadata, basis="X_umap", color="clusters")
+
+server = fadata.launch_cellxgene(
+    use_cellxgene_cafe=True, port=5020, wait=False, open_browser=False,
+    conda_env=None,  # use the current kernel's environment
+)
+# Open http://localhost:5020/ and click Cafe Plugins.
+
+# Run separately after browsing:
+server.terminate()
+server.wait()
+```
+
+Choose `basis` and `color` from your own data (the example uses `X_umap` and
+`clusters`). Startup returns only after HTTP readiness. The unique temporary
+snapshot is removed after stopping; browser changes do not write back to `fadata`.
+
+## ⚙️ Development
 
 ```bash
-cafe-cellxgene launch /path/to/dataset.h5ad
-```
-
-From this repository, without installing the console script:
-
-```bash
-./scripts/cafe-cellxgene launch /path/to/dataset.h5ad
-```
-
-Pass normal CELLxGENE options after the dataset path:
-
-```bash
-cafe-cellxgene launch /path/to/dataset.h5ad --port 5005 -d
-```
-
-## Runtime Overlay
-
-The launcher keeps native CELLxGENE untouched:
-
-1. Resolves the installed CELLxGENE package root.
-2. Creates or reuses a cached overlay at
-   `~/.cache/cafe-cellxgene/overlay/<hash>/cellxgene`.
-3. Copies only the host runtime directories needed by CELLxGENE (`server/` and
-   `client/`) and hard-links unchanged host files when possible.
-4. Injects the CAFE backend blueprint and frontend plugin bundle into the overlay.
-5. Starts native `cellxgene launch ...` with the overlay first on `PYTHONPATH`.
-
-The overlay cache key includes the CELLxGENE root, `cafe-cellxgene` version,
-frontend bundle, and backend runtime assets. Repeated launches reuse the same
-overlay until one of those inputs changes.
-
-Useful launcher options:
-
-- `--perf`: enable the API performance monitor at `/perf`.
-- `--cafe-no-overlay-cache`: use a one-run temporary overlay.
-- `--cafe-keep-overlay`: keep a temporary overlay for inspection.
-- `--cafe-host-root /path/to/root`: use an explicit CELLxGENE package root.
-- `--cafe-python /path/to/python`: resolve CELLxGENE from a specific Python.
-- `--cafe-bundle /path/to/cafe-plugin.js`: use a specific frontend bundle.
-- `--cafe-dry-run`: print resolved paths, command, and startup timings.
-
-Environment overrides:
-
-- `CAFE_CELLXGENE_OVERLAY_CACHE`: custom overlay cache directory.
-- `CAFE_CELLXGENE_PYTHON`: default Python executable for host resolution.
-- `CAFE_CELLXGENE_COMMAND`: default command used to run native CELLxGENE.
-- `CAFE_RESULT_DIR`: optional CAFE result/cache directory.
-
-## Performance Monitor
-
-Enable the monitor for one run:
-
-```bash
-cafe-cellxgene launch --perf /path/to/dataset.h5ad --port 5005
-```
-
-Then open:
-
-```text
-http://127.0.0.1:5005/perf
-```
-
-The monitor records recent `/api/cafe/*` calls, route counts, average/p95/max
-latency, in-flight requests, slow samples, and stage timings for routes such as
-Context, Data, Explorer, Method, Cache, and Static Plot.
-
-## Repository Layout
-
-```text
-cafe_cellxgene/          Python package and packaged runtime assets
-server/                  Flask blueprint and backend utilities
-client/                  React plugin frontend
-scripts/                 Launch, injection, config, and development scripts
-plugin-manifest/         Plugin manifest example and schema
-docs/images/             README and documentation images
-gateway/                 Reserved multi-dataset gateway placeholder
-```
-
-The packaged wheel includes runtime assets under `cafe_cellxgene/assets/`. When
-changing backend runtime files or the frontend bundle, keep these packaged assets
-in sync before building a release.
-
-## Development
-
-Install frontend dependencies:
-
-```bash
-cd client
-npm install
-```
-
-Build the plugin bundle:
-
-```bash
-npm run build
-```
-
-Run the full development helper from the repository root:
-
-```bash
+# In WSL/Linux, from the repository root
+conda activate cafe
+test -f .env || cp .env.example .env
 bash scripts/dev.sh
 ```
 
-Optional local configuration can be placed in `.env`; start from:
+Set `CELLXGENE_SOURCE_ROOT`, `CELLXGENE_CONDA_ENV` and `CELLXGENE_DATASET` in
+`.env`, following [.env.example](.env.example). Development also needs Node.js/npm and a CELLxGENE
+source checkout. Open backend port **5006**, not frontend asset ports **3100/3101**;
+these defaults avoid the legacy application's **5005/3000/3001** ports. Existing
+port conflicts are reported rather than force-killed by default.
 
-```bash
-cp .env.example .env
-```
+Unlike the overlay CLI, `dev.sh` patches/copies files into the configured host
+checkout. Use a dedicated development checkout. See [Development](docs/development.md)
+for source launches, tests, packaging and launcher options.
 
-## Tests
+## 📚 Project guide
 
-Backend:
-
-```bash
-PYTHONPATH=server pytest server/tests
-```
-
-Frontend:
-
-```bash
-cd client
-npm test -- --runInBand
-```
-
-## Build A Wheel
-
-```bash
-python -m pip wheel . --no-deps --no-build-isolation -w dist-pypi
-```
-
-The wheel exposes the `cafe-cellxgene` command and does not vendor CELLxGENE.
-
-## Legacy Injection Mode
-
-The preferred workflow is `cafe-cellxgene launch ...`. A legacy mode is still
-available for development or controlled deployments where writing into the target
-CELLxGENE package is acceptable:
-
-```bash
-bash scripts/config.sh
-```
-
-This mode copies backend/frontend connector files into the target CELLxGENE
-environment and patches host templates directly.
-
-## Architecture
-
-See [ARCHITECTURE.md](./ARCHITECTURE.md) for the long-form architecture notes,
-module boundaries, and gateway roadmap.
+- [Architecture and directories](ARCHITECTURE.md): folder responsibilities and `cafe_cellxgene` vs `server`
+- [Development](docs/development.md): commands, asset synchronization and troubleshooting
+- [Documentation index](docs/README.md): technical notes and historical validation records

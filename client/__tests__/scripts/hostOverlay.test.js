@@ -29,7 +29,7 @@ describe("host trajectory overlay", () => {
     expect(html).not.toMatch(/console\.(log|debug)\(/);
   });
 
-  it("creates an overlay over the main graph canvas when the legacy svg group is absent", () => {
+  it("does not pretend a canvas-only host provides an aligned model transform", () => {
     const { ensureOverlayRoot } = loadOverlayTargetFunctions();
     const canvas = document.createElement("canvas");
     Object.defineProperty(canvas, "getBoundingClientRect", {
@@ -39,12 +39,21 @@ describe("host trajectory overlay", () => {
 
     const overlay = ensureOverlayRoot();
 
-    expect(overlay).not.toBeNull();
-    expect(overlay.getAttribute("id")).toBe("cafe-host-trajectory-overlay");
-    expect(overlay.style.left).toBe("10px");
-    expect(overlay.style.top).toBe("20px");
-    expect(overlay.getAttribute("width")).toBe("800");
-    expect(overlay.getAttribute("height")).toBe("600");
+    expect(overlay).toBeNull();
+  });
+
+  it("attaches trajectory geometry inside the host model/camera transform chain", () => {
+    document.body.innerHTML =
+      '<svg width="800" height="600"><g id="camera-transformation-group" transform="scale(2)"><g id="model-transformation-group" transform="scale(2) translate(-.5 -.5)"></g></g></svg>';
+    const { ensureOverlayRoot } = loadOverlayTargetFunctions();
+    const root = ensureOverlayRoot();
+    expect(root.tagName.toLowerCase()).toBe("g");
+    expect(root.parentNode.id).toBe("model-transformation-group");
+    expect(root.getAttribute("data-coordinate-space")).toBe("host-model");
+    document
+      .getElementById("camera-transformation-group")
+      .setAttribute("transform", "translate(3 4) scale(5)");
+    expect(ensureOverlayRoot()).toBe(root);
   });
 
   it("keeps renderer implementation out of the injected host script", () => {

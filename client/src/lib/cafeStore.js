@@ -1,5 +1,6 @@
 import cellxgeneReducer from "../reducers/cellxgene";
 import contextReducer from "../reducers/context";
+import annDataReducer from "../reducers/annData";
 import trajectoryReducer from "../reducers/trajectory";
 import { createDefaultCafeBridgeState } from "../reducers/selectors";
 
@@ -40,6 +41,7 @@ function buildSnapshot(state) {
   return {
     cellxgene: state.cellxgene,
     context: state.context,
+    annData: state.annData,
     trajectory: state.trajectory,
   };
 }
@@ -80,12 +82,13 @@ function rootReducer(state, action) {
     ...state,
     cellxgene: cellxgeneReducer(state.cellxgene, action),
     context: contextReducer(state.context, action),
+    annData: annDataReducer(state.annData, action),
     trajectory: trajectoryReducer(state.trajectory, action),
   };
 }
 
 function createStore() {
-  let state = createDefaultCafeBridgeState();
+  let state = rootReducer(createDefaultCafeBridgeState(), { type: "@@cafe/init" });
   const listeners = new Set();
   let devtools = null;
 

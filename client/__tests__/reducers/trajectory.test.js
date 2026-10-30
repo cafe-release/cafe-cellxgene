@@ -10,6 +10,19 @@ import {
 } from "../../src/reducers/actions";
 
 describe("trajectory reducer", () => {
+  it("updates shared plot preferences without losing them on trajectory changes", () => {
+    const patch = {
+      showMilestoneText: false,
+      showMilestoneColor: true,
+      arrowSize: 16,
+      edgeColor: "#d0342c",
+    };
+    const state = trajectoryReducer(undefined, { type: CAFE_TRAJECTORY_UPDATE, patch });
+    expect(state).toMatchObject(patch);
+    expect(
+      trajectoryReducer(state, { type: CAFE_TRAJECTORY_NAME_SET, trajectoryName: "next" }),
+    ).toMatchObject(patch);
+  });
   it("returns initial state for unknown action", () => {
     const state = trajectoryReducer(undefined, { type: "@@INIT" });
     expect(state).toEqual(initialTrajectoryState);

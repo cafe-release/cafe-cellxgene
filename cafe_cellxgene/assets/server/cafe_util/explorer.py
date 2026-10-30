@@ -1144,25 +1144,13 @@ def _build_explorer_summary(
             requested_trajectory,
             requested_layout,
         )
-    if include_heavy:
-        with perf_stage("explorer.ensure_benchmark_metrics"):
-            metric_status = _ensure_explorer_benchmark_metrics(trajectory_history)
-    else:
-        metric_status = {
-            "attempted": False,
-            "calculated": [],
-            "skipped": [],
-            "message": "Benchmark metric calculation is deferred for the lightweight Explorer summary.",
-        }
-
-    if include_heavy and metric_status.get("calculated"):
-        with perf_stage("explorer.reload_after_metrics"):
-            _, trajectory_history = _load_effective_trajectory_history()
-            trajectory_name, layout_name, entry, trajectory_names, layout_names = _resolve_selection(
-                trajectory_history,
-                requested_trajectory,
-                requested_layout,
-            )
+    # Reading a summary never starts benchmark computation or writes metric results.
+    metric_status = {
+        "attempted": False,
+        "calculated": [],
+        "skipped": [],
+        "message": "Run benchmark explicitly with a reference trajectory and shared start cell.",
+    }
     with perf_stage("explorer.build_benchmark_rows"):
         benchmark_rows, metric_keys = _build_benchmark_rows(trajectory_history)
     with perf_stage("explorer.search_genes"):

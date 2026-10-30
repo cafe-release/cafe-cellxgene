@@ -28,6 +28,9 @@ describe("host bridge overlay wiring", () => {
     }));
 
     const { refreshHostOverlay } = require("../../src/lib/hostBridge");
+    const store = require("../../src/lib/cafeStore").default;
+    store.dispatch({ type: "cafe/trajectory/name/set", trajectoryName: "ref", available: ["ref"] });
+    store.dispatch({ type: "cafe/trajectory/show", showTrajectory: true });
     await refreshHostOverlay();
 
     expect(svg.querySelectorAll("circle")).toHaveLength(1);
