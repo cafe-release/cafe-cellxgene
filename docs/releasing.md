@@ -2,8 +2,9 @@
 
 ## One-time setup
 
-The workflow `.github/workflows/publish-pypi.yml` runs on **GitHub** when a `v*` tag
-is pushed. A tag pushed only to Gitee does not trigger GitHub Actions. Check
+The workflow `.github/workflows/publish-pypi.yml` runs on **GitHub** when a numeric
+version tag such as `0.1.1` or `0.1.1rc0` is pushed (no `v` prefix). A tag pushed
+only to Gitee does not trigger GitHub Actions. Check
 `git remote -v` and select the actual GitHub remote before pushing a release.
 
 Configure a PyPI Trusted Publisher (or a pending publisher for the first release):
@@ -52,14 +53,15 @@ After committing and pushing the release changes to your GitHub remote, create
 and push the matching tag. For example, when `project.version` is `0.1.0`:
 
 ```bash
-git tag v0.1.0
-git push <github-remote> v0.1.0
+git tag 0.1.0
+git push <github-remote> 0.1.0
 ```
 
 Replace `<github-remote>` with your configured GitHub remote name. Tagging and
 pushing are deliberate release actions; merely editing the workflow does not
-publish anything. The tag must match `v` plus the version exactly (including any
-pre-release suffix).
+publish anything. The tag must match `project.version` exactly, without a `v`
+prefix, including any pre-release suffix. For example, `version = "0.1.1rc0"`
+requires the tag `0.1.1rc0`; a `v0.1.1rc0` tag is not a release trigger.
 
 The build job checks the version, runs tests, builds production assets, builds
 wheel/sdist and validates package metadata/resources. Only then does the separate
