@@ -95,7 +95,13 @@ patch_backend_template_for_dev_bundle() {
   local search='<script defer src="static/main-[^"]+\.js"></script><script defer src="obsolete\.js"></script><link href="static/main-[^"]+\.css" rel="stylesheet"></head>'
   local replace='<script defer src="http://localhost:'"${client_port}"'/static/js/bundle.js"></script><link href="http://localhost:'"${client_port}"'/static/main.css" rel="stylesheet"></head>'
 
-  if grep -E -q "${search}" "${host_template_file}"; then
+  if grep -E -q 'http://localhost:[0-9]+/static/js/bundle\.js' "${host_template_file}"; then
+    sed -i -E \
+      -e "s|http://localhost:[0-9]+/static/js/bundle\\.js|http://localhost:${client_port}/static/js/bundle.js|g" \
+      -e "s|http://localhost:[0-9]+/static/main\\.css|http://localhost:${client_port}/static/main.css|g" \
+      "${host_template_file}"
+    echo "[DEV] Updated existing dev bundle port to ${client_port}: ${host_template_file}"
+  elif grep -E -q "${search}" "${host_template_file}"; then
     sed -i -E "s|${search}|${replace}|" "${host_template_file}"
     echo "[DEV] Patched backend template to use dev bundle: ${host_template_file}"
   elif ! grep -q "static/js/bundle.js" "${host_template_file}"; then
@@ -155,6 +161,11 @@ stop_previous_processes() {
   rm -f "${pid_file}"
 }
 
+# Override the host Makefile's --debug default, which disables HTTP threading.
+run_dev_backend() {
+  conda run --live-stream -n "$1" make start-server "CXG_OPTIONS=${CELLXGENE_SERVER_OPTIONS:---verbose}"
+}
+
 dev_main() {
   load_project_env "${ROOT_DIR}/.env"
 
@@ -162,16 +173,16 @@ dev_main() {
   local cellxgene_source_root="${CELLXGENE_SOURCE_ROOT:-}"
   local cellxgene_conda_env="${CELLXGENE_CONDA_ENV:-cafe}"
   local cellxgene_dataset="${CELLXGENE_DATASET:-}"
-  local server_port="${CELLXGENE_PORT:-5005}"
-  local client_port="${CXG_CLIENT_PORT:-3000}"
+  local server_port="${CELLXGENE_PORT:-5006}"
+  local client_port="${CXG_CLIENT_PORT:-3100}"
 
   # Plugin build strategy.
   local plugin_hmr="${CELLXGENE_PLUGIN_HMR:-1}"
   local build_plugin="${CELLXGENE_BUILD_PLUGIN:-0}"
-  local plugin_dev_port="${CELLXGENE_PLUGIN_DEV_PORT:-3001}"
+  local plugin_dev_port="${CELLXGENE_PLUGIN_DEV_PORT:-3101}"
 
   # Process lifecycle and logs.
-  local force_kill_port="${CELLXGENE_FORCE_KILL_PORT:-1}"
+  local force_kill_port="${CELLXGENE_FORCE_KILL_PORT:-0}"
   local backend_log_file="${ROOT_DIR}/log/dev_backend.log"
   local frontend_log_file="${ROOT_DIR}/log/dev_frontend.log"
   local plugin_dev_log_file="${ROOT_DIR}/log/dev_plugin_dev_server.log"
@@ -294,7 +305,7 @@ dev_main() {
   (
     cd "${cellxgene_source_root}"
     export PYTHONPATH="${cellxgene_source_root}"
-    conda run --live-stream -n "${cellxgene_conda_env}" make start-server # run backend in conda environment
+    run_dev_backend "${cellxgene_conda_env}"
   ) >> "${backend_log_file}" 2>&1 &
   local server_pid=$!
 
