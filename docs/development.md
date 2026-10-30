@@ -86,6 +86,7 @@ cafe-cellxgene launch --perf /path/to/dataset.h5ad --port 5006
 Then open `http://localhost:5006/perf` for request counts, latency and stage timings.
 Agent's UI always requests local mode; configuring model credentials alone does
 not enable external model calls in the UI.
+See [Performance troubleshooting](performance.md) for measurement guidance.
 
 ## 🔍 Tests
 
@@ -120,6 +121,7 @@ python -m pip wheel . --no-deps --no-build-isolation -w dist-pypi
 The frontend sync removes obsolete generated chunks. If backend source files were
 removed or renamed, reconcile those copied assets manually. The overlay tests
 check asset synchronization; `pyproject.toml`/`MANIFEST.in` define package inclusion.
+For version tags, wheel/sdist checks and PyPI authentication, see [Release](releasing.md).
 
 ## 💡 Common pitfalls
 

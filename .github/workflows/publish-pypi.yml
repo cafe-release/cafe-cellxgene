@@ -1,0 +1,92 @@
+name: Publish to PyPI
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pypi-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Test and build distributions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Check tag matches package version
+        run: |
+          python - <<'PY'
+          import os
+          import tomllib
+          from pathlib import Path
+          version = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
+          tag = os.environ["GITHUB_REF_NAME"]
+          if tag != f"v{version}":
+              raise SystemExit(f"Tag {tag!r} must equal v{version}")
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm --prefix client ci
+      - run: npm --prefix client test -- --runInBand
+      - run: npm --prefix client run build
+      - name: Install validation tools
+        run: python -m pip install build twine pytest flask anndata matplotlib
+      - name: Test backend and release asset synchronization
+        run: python -m pytest server/tests -q
+        env:
+          PYTHONPATH: .:server
+          OPENBLAS_NUM_THREADS: "1"
+      - name: Build wheel and source distribution
+        run: python -m build --outdir dist-pypi
+      - name: Check distribution metadata
+        run: python -m twine check --strict dist-pypi/*
+      - name: Verify wheel contains frontend chunks and backend connector
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import zipfile
+          wheels = list(Path("dist-pypi").glob("*.whl"))
+          assert len(wheels) == 1, wheels
+          assets = Path("cafe_cellxgene/assets/frontend")
+          assert (assets / "cafe-plugin.js").is_file(), "Missing frontend build"
+          with zipfile.ZipFile(wheels[0]) as archive:
+              names = set(archive.namelist())
+              for asset in assets.iterdir():
+                  if asset.is_file():
+                      assert asset.as_posix() in names, f"Missing wheel asset: {asset}"
+              assert "cafe_cellxgene/assets/server/cafe_api.py" in names
+              assert "cafe_cellxgene/assets/scripts/inject_client.html" in names
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-distributions
+          path: dist-pypi/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish verified artifacts
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/cafe-cellxgene
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-distributions
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

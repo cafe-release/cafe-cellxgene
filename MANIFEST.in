@@ -1,3 +1,5 @@
 include README.md
 recursive-include cafe_cellxgene/assets *
 global-exclude __pycache__ *.py[cod]
+prune docs/performance
+prune docs/superpowers

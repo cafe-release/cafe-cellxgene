@@ -75,4 +75,5 @@ dist-pypi
 .vscode/
 
 # document
-docs/superpowers
+/docs/superpowers/
+/docs/performance/

@@ -95,4 +95,6 @@ for source launches, tests, packaging and launcher options.
 
 - [Architecture and directories](ARCHITECTURE.md): folder responsibilities and `cafe_cellxgene` vs `server`
 - [Development](docs/development.md): commands, asset synchronization and troubleshooting
-- [Documentation index](docs/README.md): technical notes and historical validation records
+- [Performance](docs/performance.md): startup/API measurement and troubleshooting
+- [Release](docs/releasing.md): tagged PyPI publishing and authentication setup
+- [Documentation index](docs/README.md): current user and developer guides
