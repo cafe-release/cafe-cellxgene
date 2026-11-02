@@ -12,12 +12,19 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from cafe_cellxgene.assets import packaged_assets_root  # noqa: E402
-from cafe_cellxgene.cli import build_launch_env, build_launch_argv, find_project_root, launch, parse_launch_args  # noqa: E402
+from cafe_cellxgene.cli import (
+    build_launch_env,
+    build_launch_argv,
+    find_project_root,
+    launch,
+    parse_launch_args,
+)  # noqa: E402
 from cafe_cellxgene.overlay import _python_env_without_paths, prepare_cached_overlay, prepare_overlay  # noqa: E402
 
 
 def test_overlay_copies_and_hashes_lazy_frontend_chunks(tmp_path):
     from cafe_cellxgene.overlay import _copy_frontend_bundle, build_overlay_cache_key
+
     host = tmp_path / "host"
     project = tmp_path / "project"
     overlay = tmp_path / "overlay"
@@ -84,7 +91,7 @@ def write_fake_cafe_project(root: Path) -> None:
     scripts.mkdir(parents=True)
     scripts.joinpath("inject_client.html").write_text(
         "<!-- CAFE-PLUGIN-INJECTION START -->"
-        "<script src=\"static/cafe-plugin.js\"></script>"
+        '<script src="static/cafe-plugin.js"></script>'
         "<!-- CAFE-PLUGIN-INJECTION END -->",
         encoding="utf-8",
     )
@@ -125,7 +132,9 @@ def test_prepare_overlay_patches_only_the_overlay_copy(tmp_path: Path) -> None:
     overlay_launch = (overlay_root / "server" / "cli" / "launch.py").read_text(encoding="utf-8")
     assert "threaded=True,  # CAFE-CONNECTOR" in overlay_launch
     assert "threaded=not server_config.app__debug" not in overlay_launch
-    assert (overlay_root / "server" / "cafe_api.py").read_text(encoding="utf-8") == "cafe_bp = object()\ncafe_pages_bp = object()\n"
+    assert (overlay_root / "server" / "cafe_api.py").read_text(
+        encoding="utf-8"
+    ) == "cafe_bp = object()\ncafe_pages_bp = object()\n"
     assert (overlay_root / "server" / "cafe_util" / "__init__.py").read_text(encoding="utf-8") == "VALUE = 1\n"
     assert (overlay_root / "server" / "cafe_services" / "trajectory.py").read_text(encoding="utf-8") == "SERVICE = 1\n"
     assert (overlay_root / "server" / "common" / "web" / "static" / "cafe-plugin.js").exists()
@@ -203,7 +212,9 @@ def test_prepare_cached_overlay_changes_when_runtime_assets_change(tmp_path: Pat
     write_fake_cafe_project(project_root)
 
     first = prepare_cached_overlay(host_root=host_root, project_root=project_root, cache_root=cache_root)
-    (project_root / "server" / "cafe_api.py").write_text("cafe_bp = object()\ncafe_pages_bp = object()\nCHANGED = 1\n", encoding="utf-8")
+    (project_root / "server" / "cafe_api.py").write_text(
+        "cafe_bp = object()\ncafe_pages_bp = object()\nCHANGED = 1\n", encoding="utf-8"
+    )
     second = prepare_cached_overlay(host_root=host_root, project_root=project_root, cache_root=cache_root)
 
     assert second.overlay_root != first.overlay_root
@@ -299,7 +310,9 @@ def test_launch_env_enables_perf_monitor_when_requested(tmp_path: Path) -> None:
     assert env["CAFE_PERF_MONITOR"] == "1"
 
 
-def test_host_resolution_env_removes_cafe_project_from_pythonpath(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_host_resolution_env_removes_cafe_project_from_pythonpath(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     cafe_root = tmp_path / "cafe-cellxgene"
     other_path = tmp_path / "other"
     monkeypatch.setenv("PYTHONPATH", os.pathsep.join([str(cafe_root), str(other_path)]))
@@ -318,7 +331,7 @@ def test_launch_argv_runs_native_cellxgene_launch_with_passthrough_args() -> Non
 def test_pyproject_exposes_cafe_cellxgene_console_script() -> None:
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
 
-    assert '[project.scripts]' in pyproject
+    assert "[project.scripts]" in pyproject
     assert 'name = "cafe-cellxgene"' in pyproject
     assert 'cafe-cellxgene = "cafe_cellxgene.cli:main"' in pyproject
     assert "cellxgene" + "-cafe = " not in pyproject

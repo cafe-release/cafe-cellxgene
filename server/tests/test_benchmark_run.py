@@ -17,7 +17,9 @@ def test_benchmark_writes_score_preserving_other_metrics(client_with_data, monke
     monkeypatch.setattr(module, "_calculate", lambda *args: received.append(args) or 0.75)
     _, state = _live()
     before = state["version"]
-    response = client_with_data.post("/api/cafe/benchmark/run", json={"reference": "ref", "trajectory": "pred", "startCell": "c1"})
+    response = client_with_data.post(
+        "/api/cafe/benchmark/run", json={"reference": "ref", "trajectory": "pred", "startCell": "c1"}
+    )
     assert response.status_code == 200
     assert received[0][1:] == ("ref", "pred", "c1")
     assert history["pred"]["metric_dict"] == {"existing": 0.4, "pseudotime_correlation": 0.75}
@@ -25,7 +27,14 @@ def test_benchmark_writes_score_preserving_other_metrics(client_with_data, monke
     assert state["version"] == before + 1
 
 
-@pytest.mark.parametrize("payload", [{}, {"reference": "missing", "trajectory": "ref", "startCell": "c"}, {"reference": "ref", "trajectory": "ref", "startCell": "c"}])
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"reference": "missing", "trajectory": "ref", "startCell": "c"},
+        {"reference": "ref", "trajectory": "ref", "startCell": "c"},
+    ],
+)
 def test_benchmark_invalid_selection_is_not_a_success(client_with_data, payload):
     response = client_with_data.post("/api/cafe/benchmark/run", json=payload)
     assert response.status_code == 400
@@ -39,7 +48,9 @@ def test_undefined_score_does_not_write_result(client_with_data, monkeypatch):
     monkeypatch.setattr(module, "_load_effective_fadata", lambda: (object(), ""))
     monkeypatch.setattr(module, "_prepare_method_dataset", lambda data: data)
     monkeypatch.setattr(module, "_calculate", lambda *args: float("nan"))
-    response = client_with_data.post("/api/cafe/benchmark/run", json={"reference": "ref", "trajectory": "pred", "startCell": "c"})
+    response = client_with_data.post(
+        "/api/cafe/benchmark/run", json={"reference": "ref", "trajectory": "pred", "startCell": "c"}
+    )
     assert response.status_code == 422
     assert history["pred"]["metric_dict"] == {}
 

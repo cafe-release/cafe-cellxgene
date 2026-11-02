@@ -1,13 +1,11 @@
 """Unit tests for cafe_util helper functions."""
 
-import pytest
-import json
 import sys
 from types import SimpleNamespace
 
 # Import the module under test.
 # Many functions require current_app context; we test those that don't.
-from cafe_util import (
+from server.cafe_util import (
     _as_float,
     _best_default,
     _to_json_value,
@@ -92,6 +90,7 @@ class TestToJsonValue:
 class TestRowsFromMaybeTable:
     def test_pandas_dataframe_to_dict(self):
         """Simulate a pandas DataFrame with to_dict('records')."""
+
         class FakeDataFrame:
             def to_dict(self, orient="records"):
                 return [{"a": 1, "b": 2}, {"a": 3, "b": 4}]
@@ -235,9 +234,7 @@ class TestTrajectoryHistoryCaching:
             data=SimpleNamespace(uns={"cafe": {"trajectory_history_dict": {"live": {}}}}),
             get_uns=lambda: {"cafe": {"trajectory_history_dict": {"live": {}}}},
         )
-        flask.current_app.app_config = SimpleNamespace(
-            server_config=SimpleNamespace(single_dataset__datapath=None)
-        )
+        flask.current_app.app_config = SimpleNamespace(server_config=SimpleNamespace(single_dataset__datapath=None))
         calls = {"count": 0}
 
         def load_from_file():

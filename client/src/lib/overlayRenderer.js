@@ -60,8 +60,8 @@ function appendArrow(svg, x, y, dx, dy, size, color, id) {
   });
 }
 
-export function drawTrajectoryOverlay(svg, rawSpec, frame, style = {}) {
-  style = getTrajectoryStyle({ ...rawSpec?.style, ...style });
+export function drawTrajectoryOverlay(svg, rawSpec, frame, preferences = {}) {
+  const style = getTrajectoryStyle({ ...rawSpec?.style, ...preferences });
   const spec = normalizeOverlaySpec(rawSpec);
   clear(svg);
   const width = Number(frame.width || 0);

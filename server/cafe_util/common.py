@@ -1,10 +1,5 @@
 import ast
-import json
-import os
 from typing import Any, Dict, List, Tuple
-
-import numpy as np
-import pandas as pd
 
 
 def _as_float(value: Any, default: float = 0.0) -> float:
@@ -12,6 +7,7 @@ def _as_float(value: Any, default: float = 0.0) -> float:
         return float(value)
     except (TypeError, ValueError):
         return default
+
 
 def _best_default(items: List[str], preferred: List[str]) -> str:
     if not items:
@@ -21,6 +17,7 @@ def _best_default(items: List[str], preferred: List[str]) -> str:
         if name.lower() in item_set:
             return item_set[name.lower()]
     return items[0]
+
 
 def _to_json_value(value: Any) -> Any:
     if value is None or isinstance(value, (str, bool, int, float)):
@@ -39,6 +36,7 @@ def _to_json_value(value: Any) -> Any:
         return [_to_json_value(v) for v in value]
 
     return str(value)
+
 
 def _rows_from_maybe_table(value: Any) -> List[Dict[str, Any]]:
     if hasattr(value, "to_dict"):
@@ -68,6 +66,7 @@ def _rows_from_maybe_table(value: Any) -> List[Dict[str, Any]]:
 
     return []
 
+
 def _try_numeric(value: Any) -> Tuple[bool, float]:
     if value is None or isinstance(value, bool):
         return False, 0.0
@@ -81,6 +80,7 @@ def _try_numeric(value: Any) -> Tuple[bool, float]:
     except (TypeError, ValueError):
         return False, 0.0
 
+
 def _first_present(row: Dict[str, Any], keys: List[str]) -> str:
     for key in keys:
         value = row.get(key)
@@ -90,6 +90,7 @@ def _first_present(row: Dict[str, Any], keys: List[str]) -> str:
         if text:
             return text
     return ""
+
 
 def _safe_dict(value: Any) -> Dict[str, Any]:
     if isinstance(value, dict):
@@ -101,6 +102,7 @@ def _safe_dict(value: Any) -> Dict[str, Any]:
             return {}
     return {}
 
+
 def _get_cafe_container(uns: Dict[str, Any]) -> Dict[str, Any]:
     cafe_obj = uns.get("cafe")
     if isinstance(cafe_obj, dict):
@@ -110,10 +112,12 @@ def _get_cafe_container(uns: Dict[str, Any]) -> Dict[str, Any]:
         return cfe_obj
     return {}
 
+
 def _get_item_attr(item: Any, key: str, default: Any = None) -> Any:
     if isinstance(item, dict):
         return item.get(key, default)
     return getattr(item, key, default)
+
 
 def _sorted_keys(value: Any) -> List[str]:
     if hasattr(value, "keys"):
@@ -124,6 +128,7 @@ def _sorted_keys(value: Any) -> List[str]:
     if isinstance(value, dict):
         return sorted(str(key) for key in value.keys())
     return []
+
 
 def _normalize_color(value: Any) -> str:
     if isinstance(value, str):
@@ -140,6 +145,7 @@ def _normalize_color(value: Any) -> str:
             rgb.append(max(0, min(255, int(round(number)))))
         return "#{:02x}{:02x}{:02x}".format(*rgb)
     return str(value)
+
 
 def _restore_serialized_trajectory_wrappers(fadata: Any) -> None:
     try:
@@ -170,6 +176,7 @@ def _restore_serialized_trajectory_wrappers(fadata: Any) -> None:
 
         getattr(fadata, "set_trajectory_dict")(trajectory_dict, model_name)
 
+
 def _infer_wrapper_type_from_name(name: str) -> str:
     method_name = str(name or "").strip().lower()
     velocity_methods = {
@@ -194,8 +201,10 @@ def _infer_wrapper_type_from_name(name: str) -> str:
         return "velocity"
     return ""
 
+
 def _sample_items(items: List[Dict[str, Any]], limit: int = 24) -> List[Dict[str, Any]]:
     return items[:limit]
+
 
 def _as_sequence(value: Any) -> List[Any]:
     if isinstance(value, list):
@@ -211,6 +220,7 @@ def _as_sequence(value: Any) -> List[Any]:
             return []
     return []
 
+
 def _table_length(value: Any) -> int:
     if value is None:
         return 0
@@ -221,6 +231,7 @@ def _table_length(value: Any) -> int:
             pass
     rows = _rows_from_maybe_table(value)
     return len(rows)
+
 
 def _series_labels_for_colors(adata: Any, key: str) -> List[str]:
     obs = getattr(adata, "obs", None)
@@ -237,11 +248,13 @@ def _series_labels_for_colors(adata: Any, key: str) -> List[str]:
     except Exception:
         return []
 
+
 def _entry_wrapper_type(name: str, payload: Any) -> Tuple[str, str]:
     stored_wrapper_type = str(_get_item_attr(payload, "wrapper_type", "") or "")
     original_wrapper_type = str(_get_item_attr(payload, "original_wrapper_type", "") or "")
     effective_wrapper_type = original_wrapper_type or _infer_wrapper_type_from_name(name) or stored_wrapper_type
     return stored_wrapper_type, effective_wrapper_type
+
 
 def _trajectory_entry_summary(name: str, payload: Any) -> Dict[str, Any]:
     trajectory_dict = _safe_dict(payload)
@@ -278,7 +291,9 @@ def _trajectory_entry_summary(name: str, payload: Any) -> Dict[str, Any]:
         "displayName": name,
         "wrapperType": str(stored_wrapper_type or ""),
         "effectiveWrapperType": str(effective_wrapper_type or ""),
-        "originalWrapperType": str(_get_item_attr(payload, "original_wrapper_type", "") or _infer_wrapper_type_from_name(name) or ""),
+        "originalWrapperType": str(
+            _get_item_attr(payload, "original_wrapper_type", "") or _infer_wrapper_type_from_name(name) or ""
+        ),
         "hasMilestoneWrapper": bool(milestone_wrapper or trajectory_dict.get("milestone_wrapper")),
         "hasWaypointWrapper": bool(waypoint_wrapper or trajectory_dict.get("waypoint_wrapper")),
         "layoutNames": sorted(str(key) for key in trajectory_embedding.keys()),
@@ -289,6 +304,7 @@ def _trajectory_entry_summary(name: str, payload: Any) -> Dict[str, Any]:
         "waypointCount": _table_length(waypoint_items),
     }
 
+
 def _runtime_display_name(runtime_key: str) -> str:
     display_names = {
         "python_function": "Local Python",
@@ -297,6 +313,7 @@ def _runtime_display_name(runtime_key: str) -> str:
         "dynverse_docker": "Dynverse Docker",
     }
     return display_names.get(runtime_key, runtime_key)
+
 
 def _safe_literal_eval(node: ast.AST) -> Any:
     try:
@@ -307,6 +324,7 @@ def _safe_literal_eval(node: ast.AST) -> Any:
         except Exception:
             return None
 
+
 def _annotation_text(node: Any) -> str:
     if node is None:
         return ""
@@ -314,6 +332,7 @@ def _annotation_text(node: Any) -> str:
         return ast.unparse(node)
     except Exception:
         return ""
+
 
 def _infer_schema_input_kind(default_value: Any, annotation_text: str) -> str:
     annotation_lower = str(annotation_text or "").lower()
@@ -329,11 +348,13 @@ def _infer_schema_input_kind(default_value: Any, annotation_text: str) -> str:
         return "json"
     return "text"
 
+
 def _dataset_shape(adata: Any) -> Dict[str, int]:
     shape = getattr(adata, "shape", None)
     if not shape or len(shape) < 2:
         return {"nObs": 0, "nVars": 0}
     return {"nObs": int(shape[0]), "nVars": int(shape[1])}
+
 
 def _matrix_meta(adata: Any) -> Dict[str, Any]:
     matrix = getattr(adata, "X", None)
@@ -348,4 +369,3 @@ def _matrix_meta(adata: Any) -> Dict[str, Any]:
             sparse = False
         dtype = str(getattr(matrix, "dtype", ""))
     return {"dtype": dtype, "sparse": sparse}
-

@@ -5,7 +5,11 @@ from datetime import datetime, timezone
 
 from flask import Blueprint, current_app, jsonify, request
 
-from server.cafe_util.adata import _load_effective_fadata, _load_effective_trajectory_history, _clear_adata_runtime_caches
+from server.cafe_util.adata import (
+    _load_effective_fadata,
+    _load_effective_trajectory_history,
+    _clear_adata_runtime_caches,
+)
 from server.cafe_util.method import _prepare_method_dataset
 from server.cafe_util.explorer import _merge_metric_dict_into_live_adata
 from .anndata_web import invalidate_anndata
@@ -31,7 +35,12 @@ def run_benchmark():
     start_cell = str(payload.get("startCell", "")).strip()
     _, history = _load_effective_trajectory_history()
     if reference not in history or trajectory not in history or reference == trajectory or not start_cell:
-        return jsonify(status="error", message="Select different existing reference/candidate trajectories and a start cell."), 400
+        return (
+            jsonify(
+                status="error", message="Select different existing reference/candidate trajectories and a start cell."
+            ),
+            400,
+        )
     try:
         fadata, error = _load_effective_fadata()
         if fadata is None:
@@ -46,7 +55,12 @@ def run_benchmark():
     metrics[METRIC] = score
     _merge_metric_dict_into_live_adata(history, trajectory, metrics)
     live_entry = current_app.data_adaptor.data.uns["cafe"]["trajectory_history_dict"][trajectory]
-    provenance = {"reference": reference, "startCell": start_cell, "method": "Spearman", "computedAt": datetime.now(timezone.utc).isoformat()}
+    provenance = {
+        "reference": reference,
+        "startCell": start_cell,
+        "method": "Spearman",
+        "computedAt": datetime.now(timezone.utc).isoformat(),
+    }
     live_entry.setdefault("benchmark_provenance", {})[METRIC] = provenance
     invalidate_anndata()
     _clear_adata_runtime_caches()

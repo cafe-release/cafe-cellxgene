@@ -1,3 +1,5 @@
+// Danfo exposes package exports without a legacy main; the ESLint node resolver lacks exports support.
+// eslint-disable-next-line import/no-unresolved
 import { DataFrame, Series, NDframe } from "danfojs";
 import { createCache } from "./cache";
 import { createAnnotations } from "./annotations";
@@ -57,9 +59,11 @@ export class AnnData {
   get shape() {
     return [...this._metadata().shape];
   }
+
   get obsNames() {
     return [...this._metadata().obsNames];
   }
+
   get varNames() {
     return [...this._metadata().varNames];
   }
@@ -67,12 +71,15 @@ export class AnnData {
   get obs() {
     return this._annotations.obs;
   }
+
   set obs(value) {
     this._setTable("obs", value);
   }
+
   get var() {
     return this._annotations.var;
   }
+
   set var(value) {
     this._setTable("var", value);
   }
@@ -133,7 +140,7 @@ export class AnnData {
     const columns = { ...this._columns[axis], [key]: values };
     const frame = table(columns, index);
     this._epochs[axis] = (this._epochs[axis] || 0) + 1;
-    this.cache.invalidate(axis + ":");
+    this.cache.invalidate(`${axis}:`);
     this._columns[axis] = columns;
     this._frames[axis] = frame;
     this._emit();
@@ -149,7 +156,7 @@ export class AnnData {
     );
     const frame = table(columns, index);
     this._epochs[axis] = (this._epochs[axis] || 0) + 1;
-    this.cache.invalidate(axis + ":");
+    this.cache.invalidate(`${axis}:`);
     this._columns[axis] = columns;
     this._frames[axis] = frame;
     this._emit();
@@ -173,7 +180,7 @@ export class AnnData {
             names.length !== size ||
             new Set(names).size !== names.length
           ) {
-            throw new Error("Invalid " + axis + " index in metadata");
+            throw new Error(`Invalid ${axis} index in metadata`);
           }
         }
         this.schema = metadata;
@@ -212,7 +219,7 @@ export class AnnData {
       return;
     }
     this._epochs[field] = (this._epochs[field] || 0) + 1;
-    this.cache.invalidate(field + ":");
+    this.cache.invalidate(`${field}:`);
     if (field === "obs" || field === "var") {
       if (key !== undefined) delete this._columns[field][key];
       else this._columns[field] = {};
@@ -226,9 +233,9 @@ export class AnnData {
 
   _read(field, query, load) {
     const metadata = this._metadata();
-    const generation = this._generation,
-      epoch = this._epochs[field] || 0;
-    const key = field + ":" + JSON.stringify([metadata.datasetId, metadata.revision, query]);
+    const generation = this._generation;
+    const epoch = this._epochs[field] || 0;
+    const key = `${field}:${JSON.stringify([metadata.datasetId, metadata.revision, query])}`;
     return this.cache
       .getOrLoad(key, () => load(metadata.revision))
       .then((value) => {
@@ -241,8 +248,8 @@ export class AnnData {
 
   async _loadTable(axis, columns) {
     const metadata = this._metadata();
-    const generation = this._generation,
-      epoch = this._epochs[axis] || 0;
+    const generation = this._generation;
+    const epoch = this._epochs[axis] || 0;
     const keys = typeof columns === "string" ? [columns] : columns;
     if (!Array.isArray(keys)) throw new Error("Specify annotation columns");
     const index = metadata[axis === "obs" ? "obsNames" : "varNames"];
@@ -250,7 +257,7 @@ export class AnnData {
     const loaded = await Promise.all(
       keys.map(async (key) => {
         if (Object.hasOwn(this._columns[axis], key)) return [key, this._columns[axis][key]];
-        if (!metadata[axis].includes(key)) throw new Error("Unknown " + axis + " column: " + key);
+        if (!metadata[axis].includes(key)) throw new Error(`Unknown ${axis} column: ${key}`);
         const result = await this._read(axis, key, (revision) =>
           this.adapter[method](key, revision),
         );
@@ -274,6 +281,7 @@ export class AnnData {
   loadObs(columns) {
     return this._loadTable("obs", columns);
   }
+
   loadVar(columns) {
     return this._loadTable("var", columns);
   }
@@ -316,7 +324,7 @@ export class AnnData {
   }
 
   async _embedding(key) {
-    if (!this._metadata().obsm.includes(key)) throw new Error("Unknown embedding: " + key);
+    if (!this._metadata().obsm.includes(key)) throw new Error(`Unknown embedding: ${key}`);
     const result = await this._read("obsm", key, (revision) =>
       this.adapter.getEmbedding(key, revision),
     );

@@ -125,6 +125,19 @@ class TestContextWithData:
 
 
 class TestStaticPlot:
+    def test_render_failure_returns_preview_png(self, client_with_data, monkeypatch):
+        from server import cafe_api
+
+        def fail_render(*args, **kwargs):
+            raise RuntimeError("renderer unavailable")
+
+        monkeypatch.setattr(cafe_api, "_resolve_cafe_cache_dir", lambda: None)
+        monkeypatch.setattr(cafe_api, "_render_static_with_cafe", fail_render)
+        response = client_with_data.get("/api/cafe/plot/static?view=trajectory")
+        assert response.status_code == 200
+        assert response.headers["X-CAFE-PLOT-SOURCE"] == "fallback-preview"
+        assert response.data.startswith(b"\x89PNG")
+
     def test_no_trajectories_returns_png(self, client):
         resp = client.get("/api/cafe/plot/static?view=trajectory")
         assert resp.status_code == 200
@@ -171,7 +184,8 @@ class TestOverlaySpec:
     def test_overlay_spec_returns_nodes_from_stored_embedding(self, client_with_data):
         import numpy as np
         from flask import current_app
-        current_app.data_adaptor.data.obsm = {"X_umap": np.array([[0., 0.], [100., 100.]])}
+
+        current_app.data_adaptor.data.obsm = {"X_umap": np.array([[0.0, 0.0], [100.0, 100.0]])}
         resp = client_with_data.get("/api/cafe/trajectory/overlay-spec?trajectory=ref&layout=umap")
 
         assert resp.status_code == 200

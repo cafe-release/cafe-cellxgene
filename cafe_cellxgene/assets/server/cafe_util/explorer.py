@@ -1,18 +1,6 @@
-import ast
-import csv
-import json
-import os
-from io import BytesIO
-from typing import Any, Dict, List, Optional, Tuple
-
-import numpy as np
-import pandas as pd
-from flask import current_app
-from scipy.stats import hypergeom
+from typing import Any, Dict, List, Tuple
 
 from .adata import (
-    _align_cell_id_list_to_obs,
-    _align_cell_id_table_to_obs,
     _align_positional_trajectory_cell_ids,
     _build_benchmark_rows,
     _dataset_meta,
@@ -22,21 +10,19 @@ from .adata import (
     _load_effective_fadata,
     _load_effective_trajectory_history,
     _load_fate_anndata_runtime,
-    _parse_positional_cell_id,
     _resolve_selection,
     _row_to_numeric_metric_dict,
     _serialize_trajectory_dict_for_uns,
 )
 
 from .common import (
-    _as_sequence,
     _first_present,
     _get_item_attr,
     _restore_serialized_trajectory_wrappers,
     _rows_from_maybe_table,
     _safe_dict,
     _trajectory_entry_summary,
-    _try_numeric
+    _try_numeric,
 )
 from .perf import perf_stage
 
@@ -100,6 +86,7 @@ _EXPLORER_GENE_SETS = [
     },
 ]
 
+
 def _merge_metric_dict_into_live_adata(
     trajectory_history: Dict[str, Any],
     trajectory_name: str,
@@ -124,6 +111,7 @@ def _merge_metric_dict_into_live_adata(
         live_payload = {}
     live_payload["metric_dict"] = dict(metric_dict)
     live_history[trajectory_name] = live_payload
+
 
 def _ensure_explorer_benchmark_metrics(trajectory_history: Dict[str, Any]) -> Dict[str, Any]:
     status = {
@@ -198,6 +186,7 @@ def _ensure_explorer_benchmark_metrics(trajectory_history: Dict[str, Any]) -> Di
         status["message"] = "No metrics were calculated."
     return status
 
+
 def _integration_payload_count(trajectory_history: Dict[str, Any], keys: List[str]) -> int:
     count = 0
     normalized_keys = {str(key).lower() for key in keys}
@@ -217,6 +206,7 @@ def _integration_payload_count(trajectory_history: Dict[str, Any], keys: List[st
             count += len(rows) if rows else 1
     return count
 
+
 def _top_driver_gene_names(driver_genes: Dict[str, Any], limit: int = 50) -> List[str]:
     genes = []
     seen = set()
@@ -229,30 +219,53 @@ def _top_driver_gene_names(driver_genes: Dict[str, Any], limit: int = 50) -> Lis
             break
     return genes
 
+
 def _compute_grn_fallback(driver_genes: Dict[str, Any], max_genes: int = 16, max_edges: int = 32) -> Dict[str, Any]:
     import numpy as np
 
     adata = _get_live_adata()
     if adata is None or not driver_genes.get("available"):
-        return {"enabled": False, "itemCount": 0, "items": [], "message": "No driver genes are available for GRN fallback."}
+        return {
+            "enabled": False,
+            "itemCount": 0,
+            "items": [],
+            "message": "No driver genes are available for GRN fallback.",
+        }
 
     var_names = [str(name) for name in getattr(adata, "var_names", [])]
     var_index = {gene: index for index, gene in enumerate(var_names)}
-    genes = [gene for gene in _top_driver_gene_names(driver_genes, limit=max_genes * 2) if gene in var_index][:max_genes]
+    genes = [gene for gene in _top_driver_gene_names(driver_genes, limit=max_genes * 2) if gene in var_index][
+        :max_genes
+    ]
     if len(genes) < 2:
-        return {"enabled": False, "itemCount": 0, "items": [], "message": "Not enough driver genes are present in AnnData.var_names for GRN fallback."}
+        return {
+            "enabled": False,
+            "itemCount": 0,
+            "items": [],
+            "message": "Not enough driver genes are present in AnnData.var_names for GRN fallback.",
+        }
 
     gene_indices = [var_index[gene] for gene in genes]
     matrix = _extract_dense_gene_matrix(adata, gene_indices)
     if matrix.shape[0] < 3 or matrix.shape[1] < 2:
-        return {"enabled": False, "itemCount": 0, "items": [], "message": "Not enough expression data are available for GRN fallback."}
+        return {
+            "enabled": False,
+            "itemCount": 0,
+            "items": [],
+            "message": "Not enough expression data are available for GRN fallback.",
+        }
 
     std = np.nanstd(matrix, axis=0)
     keep = std > 0
     genes = [gene for gene, keep_gene in zip(genes, keep) if bool(keep_gene)]
     matrix = matrix[:, keep]
     if matrix.shape[1] < 2:
-        return {"enabled": False, "itemCount": 0, "items": [], "message": "Driver gene expression is constant, so GRN fallback cannot be computed."}
+        return {
+            "enabled": False,
+            "itemCount": 0,
+            "items": [],
+            "message": "Driver gene expression is constant, so GRN fallback cannot be computed.",
+        }
 
     corr = np.corrcoef(matrix, rowvar=False)
     edges = []
@@ -284,6 +297,7 @@ def _compute_grn_fallback(driver_genes: Dict[str, Any], max_genes: int = 16, max
         ),
     }
 
+
 def _hypergeom_tail(overlap: int, background_size: int, gene_set_size: int, selected_size: int) -> float:
     try:
         from scipy.stats import hypergeom
@@ -292,19 +306,30 @@ def _hypergeom_tail(overlap: int, background_size: int, gene_set_size: int, sele
     except Exception:
         return 1.0
 
+
 def _compute_gene_set_fallback(driver_genes: Dict[str, Any], categories: List[str], label: str) -> Dict[str, Any]:
     import math
 
     adata = _get_live_adata()
     if adata is None or not driver_genes.get("available"):
-        return {"enabled": False, "itemCount": 0, "items": [], "message": f"No driver genes are available for {label} fallback."}
+        return {
+            "enabled": False,
+            "itemCount": 0,
+            "items": [],
+            "message": f"No driver genes are available for {label} fallback.",
+        }
 
     background = {str(name).upper() for name in getattr(adata, "var_names", [])}
     ordered_selected = [gene.upper() for gene in _top_driver_gene_names(driver_genes, limit=80)]
     selected = set(ordered_selected)
     selected &= background
     if not selected:
-        return {"enabled": False, "itemCount": 0, "items": [], "message": f"No selected driver genes are present in AnnData.var_names for {label} fallback."}
+        return {
+            "enabled": False,
+            "itemCount": 0,
+            "items": [],
+            "message": f"No selected driver genes are present in AnnData.var_names for {label} fallback.",
+        }
 
     rows = []
     category_set = set(categories)
@@ -334,7 +359,9 @@ def _compute_gene_set_fallback(driver_genes: Dict[str, Any], categories: List[st
     if not rows:
         fallback_genes = [gene for gene in ordered_selected if gene in selected][:20]
         if fallback_genes:
-            term = "Trajectory driver gene program" if label == "enrichment" else "Trajectory-associated pathway signature"
+            term = (
+                "Trajectory driver gene program" if label == "enrichment" else "Trajectory-associated pathway signature"
+            )
             rows.append(
                 {
                     "term": term,
@@ -359,6 +386,7 @@ def _compute_gene_set_fallback(driver_genes: Dict[str, Any], categories: List[st
         ),
     }
 
+
 def _build_integration_status(
     trajectory_history: Dict[str, Any],
     driver_genes: Dict[str, Any] = None,
@@ -378,7 +406,9 @@ def _build_integration_status(
             "label": "Enrichment",
             "payloadKeys": ["enrichment", "enrichment_results", "enrichmentResults"],
             "emptyMessage": "No enrichment payload was found in the current trajectory history.",
-            "fallback": lambda: _compute_gene_set_fallback(driver_genes, ["immune", "lineage", "pathway"], "enrichment"),
+            "fallback": lambda: _compute_gene_set_fallback(
+                driver_genes, ["immune", "lineage", "pathway"], "enrichment"
+            ),
         },
         {
             "key": "pathway",
@@ -404,7 +434,8 @@ def _build_integration_status(
                 "message": (
                     f"Found {count} existing {config['label']} payload item{'s' if count != 1 else ''}."
                     if count > 0
-                    else fallback.get("message") or (
+                    else fallback.get("message")
+                    or (
                         "Computed fallback is deferred until Explorer details finish loading."
                         if not allow_computed_fallback
                         else config["emptyMessage"]
@@ -413,6 +444,7 @@ def _build_integration_status(
             }
         )
     return items
+
 
 def _build_metric_comparison(rows: List[Dict[str, Any]], metric_keys: List[str]) -> Dict[str, Any]:
     metrics: List[Dict[str, Any]] = []
@@ -517,6 +549,7 @@ def _build_metric_comparison(rows: List[Dict[str, Any]], metric_keys: List[str])
         "rankingHeuristic": "Average normalized numeric metrics; higher values rank first.",
     }
 
+
 def _extract_driver_genes(trajectory_history: Dict[str, Any]) -> Dict[str, Any]:
     candidate_keys = [
         "driver_genes",
@@ -580,6 +613,7 @@ def _extract_driver_genes(trajectory_history: Dict[str, Any]) -> Dict[str, Any]:
         ),
     }
 
+
 def _build_gene_trend_series_from_rows(
     rows: List[Dict[str, Any]],
     trajectory_name: str,
@@ -625,6 +659,7 @@ def _build_gene_trend_series_from_rows(
 
     series.sort(key=lambda item: (item["trajectoryId"], item["gene"], item["lineage"]))
     return series
+
 
 def _extract_gene_trends(trajectory_history: Dict[str, Any]) -> Dict[str, Any]:
     candidate_keys = [
@@ -678,6 +713,7 @@ def _extract_gene_trends(trajectory_history: Dict[str, Any]) -> Dict[str, Any]:
         ),
     }
 
+
 def _build_explorer_fadata(trajectory_history: Dict[str, Any], trajectory_name: str) -> Tuple[Any, Any, str]:
     adata = _get_live_adata()
     if adata is None:
@@ -701,6 +737,7 @@ def _build_explorer_fadata(trajectory_history: Dict[str, Any], trajectory_name: 
         return fadata, adata_snapshot, ""
     except Exception as error:
         return None, None, str(error)
+
 
 def _select_explorer_gene_indices(adata: Any, max_genes: int = 256) -> List[int]:
     var = getattr(adata, "var", None)
@@ -730,6 +767,7 @@ def _select_explorer_gene_indices(adata: Any, max_genes: int = 256) -> List[int]
 
     return list(range(min(n_vars, max_genes)))
 
+
 def _extract_dense_gene_matrix(adata: Any, gene_indices: List[int]) -> Any:
     import numpy as np
 
@@ -753,6 +791,7 @@ def _extract_dense_gene_matrix(adata: Any, gene_indices: List[int]) -> Any:
         dense_matrix = dense_matrix.reshape(-1, 1)
     return dense_matrix
 
+
 def _compute_pseudotime_with_positional_cell_ids(fadata: Any, trajectory_name: str) -> Tuple[Any, str]:
     """Compute pseudotime when serialized trajectory cell IDs use 0-based positions."""
     import networkx as nx
@@ -767,7 +806,9 @@ def _compute_pseudotime_with_positional_cell_ids(fadata: Any, trajectory_name: s
             return None, "trajectory has no milestone_wrapper."
 
         milestone_network_rows = _rows_from_maybe_table(_get_item_attr(milestone_wrapper, "milestone_network", []))
-        milestone_percentage_rows = _rows_from_maybe_table(_get_item_attr(milestone_wrapper, "milestone_percentages", []))
+        milestone_percentage_rows = _rows_from_maybe_table(
+            _get_item_attr(milestone_wrapper, "milestone_percentages", [])
+        )
         if not milestone_network_rows or not milestone_percentage_rows:
             return None, "trajectory milestone network or milestone percentages are empty."
 
@@ -776,9 +817,17 @@ def _compute_pseudotime_with_positional_cell_ids(fadata: Any, trajectory_name: s
         required_network_cols = {"from", "to", "length"}
         required_percentage_cols = {"cell_id", "milestone_id", "percentage"}
         if not required_network_cols.issubset(milestone_network.columns):
-            return None, f"milestone_network is missing columns: {sorted(required_network_cols - set(milestone_network.columns))}."
+            return (
+                None,
+                "milestone_network is missing columns: "
+                f"{sorted(required_network_cols - set(milestone_network.columns))}.",
+            )
         if not required_percentage_cols.issubset(milestone_percentages.columns):
-            return None, f"milestone_percentages is missing columns: {sorted(required_percentage_cols - set(milestone_percentages.columns))}."
+            return (
+                None,
+                "milestone_percentages is missing columns: "
+                f"{sorted(required_percentage_cols - set(milestone_percentages.columns))}.",
+            )
 
         if "directed" not in milestone_network.columns:
             milestone_network["directed"] = False
@@ -829,7 +878,10 @@ def _compute_pseudotime_with_positional_cell_ids(fadata: Any, trajectory_name: s
     except Exception as error:
         return None, str(error)
 
-def _compute_selected_pseudotime(fadata: Any, trajectory_history: Dict[str, Any], trajectory_name: str) -> Tuple[Any, str]:
+
+def _compute_selected_pseudotime(
+    fadata: Any, trajectory_history: Dict[str, Any], trajectory_name: str
+) -> Tuple[Any, str]:
     import numpy as np
 
     try:
@@ -854,7 +906,12 @@ def _compute_selected_pseudotime(fadata: Any, trajectory_history: Dict[str, Any]
             pseudotime = np.asarray(direct_pseudotime, dtype=float).reshape(-1)
             return pseudotime, ""
         except Exception as direct_error:
-            return None, f"{runtime_error}; positional cell-id fallback failed: {positional_error}; direct pseudotime parse failed: {direct_error}"
+            return (
+                None,
+                f"{runtime_error}; positional cell-id fallback failed: {positional_error}; "
+                f"direct pseudotime parse failed: {direct_error}",
+            )
+
 
 def _compute_selected_driver_genes(trajectory_history: Dict[str, Any], trajectory_name: str) -> Dict[str, Any]:
     import numpy as np
@@ -963,6 +1020,7 @@ def _compute_selected_driver_genes(trajectory_history: Dict[str, Any], trajector
             else f"No driver genes were computed for '{trajectory_name}'."
         ),
     }
+
 
 def _compute_selected_gene_trends(
     trajectory_history: Dict[str, Any],
@@ -1087,6 +1145,7 @@ def _compute_selected_gene_trends(
         ),
     }
 
+
 def _search_explorer_gene_names(gene_query: str = "", selected_genes: List[str] = None) -> Dict[str, Any]:
     adata = _get_live_adata()
     var_names = [str(name) for name in getattr(adata, "var_names", [])] if adata is not None else []
@@ -1128,6 +1187,7 @@ def _search_explorer_gene_names(gene_query: str = "", selected_genes: List[str] 
             else "Search genes to plot trends for specific markers."
         ),
     }
+
 
 def _build_explorer_summary(
     requested_trajectory: str = "",
@@ -1172,8 +1232,7 @@ def _build_explorer_summary(
         driver_genes = _extract_driver_genes(trajectory_history)
         if not driver_genes.get("available") and computed_driver_genes.get("message"):
             driver_genes["message"] = (
-                f"{driver_genes['message']} "
-                f"Computed fallback also failed: {computed_driver_genes['message']}"
+                f"{driver_genes['message']} " f"Computed fallback also failed: {computed_driver_genes['message']}"
             )
 
     if include_heavy:
@@ -1197,8 +1256,7 @@ def _build_explorer_summary(
         gene_trends = _extract_gene_trends(trajectory_history)
         if not gene_trends.get("available") and computed_gene_trends.get("message"):
             gene_trends["message"] = (
-                f"{gene_trends['message']} "
-                f"Computed fallback also failed: {computed_gene_trends['message']}"
+                f"{gene_trends['message']} " f"Computed fallback also failed: {computed_gene_trends['message']}"
             )
 
     with perf_stage("explorer.build_response"):

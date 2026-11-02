@@ -1,5 +1,3 @@
-
-
 _EXPLORER_BENCHMARK_METRICS = [
     "pseudotime_correlation",
     "isomorphic",

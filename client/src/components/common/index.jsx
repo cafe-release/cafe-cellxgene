@@ -33,5 +33,7 @@ export function EmptyState({ children }) {
 }
 
 export function StatusBadge({ status }) {
-  return <span className={`cafe-status-badge is-${status || "unknown"}`}>{status || "unknown"}</span>;
+  return (
+    <span className={`cafe-status-badge is-${status || "unknown"}`}>{status || "unknown"}</span>
+  );
 }

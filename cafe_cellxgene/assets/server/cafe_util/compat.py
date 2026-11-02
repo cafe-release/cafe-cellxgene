@@ -2,9 +2,11 @@ import logging
 import os
 from typing import Any
 
-from flask import current_app
+import numpy as np
+import pandas as pd
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 
@@ -12,6 +14,7 @@ def _patch_cafe_logger() -> None:
     """Enable show_path on cafe's RichHandler so warnings include file:line location."""
     try:
         from cafe._logging import logger as _cafe_logger
+
         for handler in list(_cafe_logger.handlers):
             if hasattr(handler, "_log_render") or handler.__class__.__name__ == "RichHandler":
                 # Enable path display: shows (filename:line) after each log entry
@@ -19,9 +22,7 @@ def _patch_cafe_logger() -> None:
                     handler._log_render.show_path = True
                 except Exception:
                     pass
-                handler.setFormatter(logging.Formatter(
-                    "%(message)s \x1b[2m(%(filename)s:%(lineno)d)\x1b[0m"
-                ))
+                handler.setFormatter(logging.Formatter("%(message)s \x1b[2m(%(filename)s:%(lineno)d)\x1b[0m"))
     except Exception:
         pass
 
@@ -35,6 +36,7 @@ def _ensure_headless_matplotlib() -> None:
     except Exception:
         pass
     _patch_cafe_logger()
+
 
 def _patch_scvelo_sparse_compat() -> None:
     """Patch scvelo's old igraph->csr conversion for newer SciPy versions.
@@ -79,6 +81,7 @@ def _patch_scvelo_sparse_compat() -> None:
     _get_sparse_from_igraph_compat._cafe_sparse_compat_patch = True
     paga_module.get_sparse_from_igraph = _get_sparse_from_igraph_compat
 
+
 def _patch_fate_anndata_velocity_category_compat(FateAnnData: Any) -> None:
     """Ensure velocity wrappers see categorical cluster labels in plugin runtime."""
     if FateAnnData is None:
@@ -97,7 +100,11 @@ def _patch_fate_anndata_velocity_category_compat(FateAnnData: Any) -> None:
             except Exception:
                 cluster = None
         try:
-            if cluster is not None and cluster in self.obs and not pd.api.types.is_categorical_dtype(self.obs[cluster]):
+            if (
+                cluster is not None
+                and cluster in self.obs
+                and not isinstance(self.obs[cluster].dtype, pd.CategoricalDtype)
+            ):
                 self.obs[cluster] = self.obs[cluster].astype("category")
         except Exception:
             pass
@@ -105,6 +112,7 @@ def _patch_fate_anndata_velocity_category_compat(FateAnnData: Any) -> None:
 
     _add_trajectory_velocity_compat._cafe_velocity_category_patch = True
     FateAnnData.add_trajectory_velocity = _add_trajectory_velocity_compat
+
 
 def _patch_plot_trajectory_title_compat() -> None:
     """Fix subplot title reuse in cafe.plot.plot_trajectory without editing cafe core."""
@@ -165,4 +173,3 @@ def _patch_plot_trajectory_title_compat() -> None:
 
     _patch_namespace(getattr(cafe, "plot", None))
     _patch_namespace(getattr(cafe, "pl", None))
-

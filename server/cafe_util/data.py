@@ -4,8 +4,7 @@ import os
 import shutil
 import tempfile
 import zipfile
-from io import BytesIO
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, Tuple
 
 from flask import current_app
 
@@ -19,7 +18,7 @@ from .adata import (
     _load_effective_fadata,
     _load_effective_trajectory_history,
     _source_info,
-    _trajectory_layout_union
+    _trajectory_layout_union,
 )
 
 from .common import (
@@ -29,7 +28,7 @@ from .common import (
     _safe_dict,
     _sorted_keys,
     _to_json_value,
-    _trajectory_entry_summary
+    _trajectory_entry_summary,
 )
 from .perf import perf_stage
 
@@ -49,7 +48,9 @@ def _build_debug_source_payload() -> Dict[str, Any]:
             "shape": _dataset_shape(adata),
             "unsKeys": _sorted_keys(live_uns),
             "cafeKeys": _sorted_keys(live_cafe),
-            "trajectoryKeys": sorted(str(key) for key in _safe_dict(live_cafe.get("trajectory_history_dict", {})).keys()),
+            "trajectoryKeys": sorted(
+                str(key) for key in _safe_dict(live_cafe.get("trajectory_history_dict", {})).keys()
+            ),
             "modelName": str(live_cafe.get("model_name", "")),
             "priorInformation": _to_json_value(_safe_dict(live_cafe.get("prior_information", {}))),
         },
@@ -61,6 +62,7 @@ def _build_debug_source_payload() -> Dict[str, Any]:
             "priorInformation": _to_json_value(_safe_dict(effective_cafe.get("prior_information", {}))),
         },
     }
+
 
 def _empty_data_summary(dataset_meta: Dict[str, Any]) -> Dict[str, Any]:
     return {
@@ -93,6 +95,7 @@ def _empty_data_summary(dataset_meta: Dict[str, Any]) -> Dict[str, Any]:
             "trajectoryPackageUrl": "/api/cafe/data/export/trajectory-package",
         },
     }
+
 
 def _build_data_summary(*, include_fate: bool = False) -> Dict[str, Any]:
     dataset_meta = _dataset_meta()
@@ -153,11 +156,14 @@ def _build_data_summary(*, include_fate: bool = False) -> Dict[str, Any]:
             "available": summary["fateAnnData"]["structure"]["obsm"],
             "trajectoryLayouts": _trajectory_layout_union(trajectory_history),
         }
-        summary["colorMappings"] = _extract_obs_color_mappings(adata, uns) + _extract_milestone_color_mappings(trajectory_history)
+        summary["colorMappings"] = _extract_obs_color_mappings(adata, uns) + _extract_milestone_color_mappings(
+            trajectory_history
+        )
         summary["source"] = _source_info(uns)
     if fadata_error:
         current_app.logger.warning("Failed to build effective FateAnnData summary object: %s", fadata_error)
     return summary
+
 
 def _safe_export_basename(dataset_id: str, suffix: str) -> str:
     safe_chars = []
@@ -165,6 +171,7 @@ def _safe_export_basename(dataset_id: str, suffix: str) -> str:
         safe_chars.append(char if char.isalnum() or char in {"-", "_", "."} else "-")
     stem = "".join(safe_chars).strip("-") or "dataset"
     return f"{stem}-{suffix}"
+
 
 def _build_data_h5ad_export() -> Tuple[str, str, str, str]:
     dataset_id = _dataset_meta()["id"]
@@ -180,6 +187,7 @@ def _build_data_h5ad_export() -> Tuple[str, str, str, str]:
         fadata.to_anndata(delete_trajectory=False).write_h5ad(export_path)
     return export_path, download_name, "application/x-hdf5", tempdir
 
+
 def _build_trajectory_package_manifest(summary: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "dataset": summary["dataset"],
@@ -189,6 +197,7 @@ def _build_trajectory_package_manifest(summary: Dict[str, Any]) -> Dict[str, Any
         "layoutNames": summary["embeddings"]["trajectoryLayouts"],
         "exportedAt": "",
     }
+
 
 def _build_data_trajectory_package_export() -> Tuple[str, str, str, str]:
     summary = _build_data_summary(include_fate=True)
@@ -215,6 +224,7 @@ def _build_data_trajectory_package_export() -> Tuple[str, str, str, str]:
             archive.write(os.path.join(trajectories_dir, filename), arcname=f"trajectories/{filename}")
 
     return zip_path, download_name, "application/zip", tempdir
+
 
 def _cleanup_export_dir(dirname: str) -> None:
     shutil.rmtree(dirname, ignore_errors=True)

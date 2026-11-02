@@ -1,11 +1,10 @@
-import os
 from io import BytesIO
 from typing import Any, Dict, List, Tuple
 
-import numpy as np
 from flask import current_app
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 from .adata import (
@@ -24,12 +23,10 @@ from .common import (
     _get_cafe_container,
     _get_item_attr,
     _rows_from_maybe_table,
-    _safe_dict
+    _safe_dict,
 )
 
-from .compat import (
-    _ensure_headless_matplotlib
-)
+from .compat import _ensure_headless_matplotlib
 
 
 def _ensure_preview_layout_payload(entry: Dict[str, Any], layout_name: str, trajectory_name: str) -> Dict[str, Any]:
@@ -46,7 +43,9 @@ def _ensure_preview_layout_payload(entry: Dict[str, Any], layout_name: str, traj
 
     fadata, fadata_error = _load_effective_fadata()
     if fadata is None:
-        current_app.logger.warning("Unable to build preview layout for trajectory '%s': %s", trajectory_name, fadata_error)
+        current_app.logger.warning(
+            "Unable to build preview layout for trajectory '%s': %s", trajectory_name, fadata_error
+        )
         return layout_payload if isinstance(layout_payload, dict) else {}
 
     # Align positional cell IDs before calling cafe.plot (fixes cell_000 → real barcode mapping)
@@ -100,7 +99,9 @@ def _ensure_preview_layout_payload(entry: Dict[str, Any], layout_name: str, traj
             ):
                 try:
                     plot_trajectory_func(fadata, **kwargs)
-                    refreshed_entry = _safe_dict(fadata.get_trajectory_dict(trajectory_name or getattr(fadata, "model_name", "")))
+                    refreshed_entry = _safe_dict(
+                        fadata.get_trajectory_dict(trajectory_name or getattr(fadata, "model_name", ""))
+                    )
                     refreshed_embedding = _safe_dict(_get_item_attr(refreshed_entry, "trajectory_embedding", {}))
                     preferred_basis = kwargs.get("basis")
                     if preferred_basis in refreshed_embedding:
@@ -135,6 +136,7 @@ def _ensure_preview_layout_payload(entry: Dict[str, Any], layout_name: str, traj
         )
     return layout_payload if isinstance(layout_payload, dict) else {}
 
+
 def _build_preview(entry: Dict[str, Any], layout_name: str, trajectory_name: str = "") -> Dict[str, Any]:
     layout_payload = _ensure_preview_layout_payload(entry, layout_name, trajectory_name)
 
@@ -149,11 +151,7 @@ def _build_preview(entry: Dict[str, Any], layout_name: str, trajectory_name: str
     milestone_wrapper = _get_item_attr(entry, "milestone_wrapper", {})
     id_list = _as_sequence(_get_item_attr(milestone_wrapper, "id_list", []))
     color_list = _as_sequence(_get_item_attr(milestone_wrapper, "color_list", []))
-    color_by_id = {
-        str(mid): color_list[idx]
-        for idx, mid in enumerate(id_list)
-        if idx < len(color_list)
-    }
+    color_by_id = {str(mid): color_list[idx] for idx, mid in enumerate(id_list) if idx < len(color_list)}
 
     node_map: Dict[str, Dict[str, Any]] = {}
     edge_map: Dict[str, Dict[str, Any]] = {}
@@ -201,6 +199,7 @@ def _build_preview(entry: Dict[str, Any], layout_name: str, trajectory_name: str
         "milestonePositions": milestone_rows,
         "wpSegments": waypoint_rows,
     }
+
 
 def _normalize_overlay_rows_for_host(
     milestone_rows: List[Dict[str, Any]],
@@ -274,6 +273,7 @@ def _normalize_overlay_rows_for_host(
 
     return _normalize_rows(milestone_rows), _normalize_rows(waypoint_rows)
 
+
 def _figure_to_png_bytes(fig: Any, transparent: bool = False, tight: bool = True) -> bytes:
     _ensure_headless_matplotlib()
     import matplotlib.pyplot as plt
@@ -289,6 +289,7 @@ def _figure_to_png_bytes(fig: Any, transparent: bool = False, tight: bool = True
     plt.close(fig)
     buffer.seek(0)
     return buffer.read()
+
 
 def _layout_bounds(layout_name: str) -> Tuple[float, float, float, float] | None:
     adata = _get_live_adata()
@@ -328,6 +329,7 @@ def _layout_bounds(layout_name: str) -> Tuple[float, float, float, float] | None
     except Exception:
         return None
 
+
 def _extract_first_figure(render_result: Any) -> Any:
     _ensure_headless_matplotlib()
     import matplotlib.pyplot as plt
@@ -349,6 +351,7 @@ def _extract_first_figure(render_result: Any) -> Any:
             return first.figure
 
     return plt.gcf()
+
 
 def _apply_static_plot_title(fig: Any, fadata: Any, trajectory_name: str, view: str) -> Any:
     if fig is None:
@@ -375,6 +378,7 @@ def _apply_static_plot_title(fig: Any, fadata: Any, trajectory_name: str, view: 
 
     axes[0].set_title(title_text)
     return fig
+
 
 def _prepare_overlay_figure(fig: Any, layout_name: str = "") -> Any:
     if fig is None:
@@ -415,6 +419,7 @@ def _prepare_overlay_figure(fig: Any, layout_name: str = "") -> Any:
         except Exception:
             continue
     return fig
+
 
 def _draw_preview_fallback(preview: Dict[str, Any], title: str, message: str = "") -> bytes:
     _ensure_headless_matplotlib()
@@ -483,6 +488,7 @@ def _draw_preview_fallback(preview: Dict[str, Any], title: str, message: str = "
     ax.set_yticks([])
     return _figure_to_png_bytes(fig)
 
+
 def _draw_text_fallback(title: str, message: str) -> bytes:
     _ensure_headless_matplotlib()
     import matplotlib.pyplot as plt
@@ -492,6 +498,7 @@ def _draw_text_fallback(title: str, message: str) -> bytes:
     ax.axis("off")
     ax.text(0.02, 0.92, message, transform=ax.transAxes, va="top", ha="left", fontsize=10, color="#334155", wrap=True)
     return _figure_to_png_bytes(fig)
+
 
 def _render_static_with_cafe(view: str, trajectory_name: str, layout_name: str, overlay: bool = False) -> bytes:
     # TODO: static image cache in .cafe
@@ -521,7 +528,9 @@ def _render_static_with_cafe(view: str, trajectory_name: str, layout_name: str, 
     if trajectory_name:
         fadata.model_name = trajectory_name
     if not layout_name:
-        layout_name = str(effective_cafe.get("prior_information", {}).get("basis", "")) or str(getattr(fadata, "prior_information", {}).get("basis", ""))
+        layout_name = str(effective_cafe.get("prior_information", {}).get("basis", "")) or str(
+            getattr(fadata, "prior_information", {}).get("basis", "")
+        )
 
     basis_candidates: List[Any] = [None]
     if layout_name:
@@ -532,7 +541,9 @@ def _render_static_with_cafe(view: str, trajectory_name: str, layout_name: str, 
     if view == "graph":
         if str(effective_wrapper_type).lower() == "velocity":
             plot_graph_func = getattr(plot_ns, "plot_graph", None) or getattr(alt_plot_ns, "plot_graph", None)
-            plot_trajectory_func = getattr(plot_ns, "plot_trajectory", None) or getattr(alt_plot_ns, "plot_trajectory", None)
+            plot_trajectory_func = getattr(plot_ns, "plot_trajectory", None) or getattr(
+                alt_plot_ns, "plot_trajectory", None
+            )
             if plot_graph_func is None and plot_trajectory_func is None:
                 raise AttributeError("Neither cafe.plot_graph nor cafe.plot_trajectory is available")
 
@@ -593,7 +604,11 @@ def _render_static_with_cafe(view: str, trajectory_name: str, layout_name: str, 
             if last_error is not None and result is None:
                 raise last_error
             fig = _extract_first_figure(result)
-            fig = _prepare_overlay_figure(fig, layout_name) if overlay else _apply_static_plot_title(fig, fadata, trajectory_name, view)
+            fig = (
+                _prepare_overlay_figure(fig, layout_name)
+                if overlay
+                else _apply_static_plot_title(fig, fadata, trajectory_name, view)
+            )
             return _figure_to_png_bytes(fig, transparent=overlay, tight=not overlay)
 
         plot_graph_func = None
@@ -623,7 +638,9 @@ def _render_static_with_cafe(view: str, trajectory_name: str, layout_name: str, 
             raise last_error
     elif view == "trajectory":
         if str(effective_wrapper_type).lower() == "velocity":
-            plot_trajectory_func = getattr(plot_ns, "plot_trajectory", None) or getattr(alt_plot_ns, "plot_trajectory", None)
+            plot_trajectory_func = getattr(plot_ns, "plot_trajectory", None) or getattr(
+                alt_plot_ns, "plot_trajectory", None
+            )
             plot_velocity_func = getattr(plot_ns, "plot_velocity", None) or getattr(alt_plot_ns, "plot_velocity", None)
             if plot_trajectory_func is None and plot_velocity_func is None:
                 raise AttributeError("Neither cafe.plot_trajectory nor cafe.plot_velocity is available")
@@ -693,7 +710,11 @@ def _render_static_with_cafe(view: str, trajectory_name: str, layout_name: str, 
             if last_error is not None:
                 raise last_error
             fig = _extract_first_figure(result)
-            fig = _prepare_overlay_figure(fig, layout_name) if overlay else _apply_static_plot_title(fig, fadata, trajectory_name, view)
+            fig = (
+                _prepare_overlay_figure(fig, layout_name)
+                if overlay
+                else _apply_static_plot_title(fig, fadata, trajectory_name, view)
+            )
             return _figure_to_png_bytes(fig, transparent=overlay, tight=not overlay)
 
         plot_trajectory_func = None
@@ -786,7 +807,11 @@ def _render_static_with_cafe(view: str, trajectory_name: str, layout_name: str, 
             if last_error is not None:
                 raise last_error
             fig = _extract_first_figure(result)
-            fig = _prepare_overlay_figure(fig, layout_name) if overlay else _apply_static_plot_title(fig, fadata, trajectory_name, view)
+            fig = (
+                _prepare_overlay_figure(fig, layout_name)
+                if overlay
+                else _apply_static_plot_title(fig, fadata, trajectory_name, view)
+            )
             return _figure_to_png_bytes(fig, transparent=overlay, tight=not overlay)
 
         plot_stream_func = None
@@ -839,5 +864,9 @@ def _render_static_with_cafe(view: str, trajectory_name: str, layout_name: str, 
         raise ValueError(f"Unsupported view: {view}")
 
     fig = _extract_first_figure(result)
-    fig = _prepare_overlay_figure(fig, layout_name) if overlay else _apply_static_plot_title(fig, fadata, trajectory_name, view)
+    fig = (
+        _prepare_overlay_figure(fig, layout_name)
+        if overlay
+        else _apply_static_plot_title(fig, fadata, trajectory_name, view)
+    )
     return _figure_to_png_bytes(fig, transparent=overlay, tight=not overlay)

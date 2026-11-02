@@ -104,16 +104,18 @@ def test_preview_preserves_per_edge_direction_and_forward_waypoint_order():
                 {"from": "b", "to": "c", "directed": False},
             ],
         },
-        "trajectory_embedding": {"umap": {
-            "milestone_positions": [
-                {"milestone_id": "a", "group": "ab", "from": "a", "to": "b", "comp_1": 0, "comp_2": 0},
-                {"milestone_id": "b", "group": "bc", "from": "b", "to": "c", "comp_1": 1, "comp_2": 0},
-            ],
-            "wp_segments": [
-                {"group": "ab", "from": "a", "to": "b", "percentage": 1, "comp_1": 1, "comp_2": 0},
-                {"group": "ab", "from": "a", "to": "b", "percentage": 0, "comp_1": 0, "comp_2": 0},
-            ],
-        }},
+        "trajectory_embedding": {
+            "umap": {
+                "milestone_positions": [
+                    {"milestone_id": "a", "group": "ab", "from": "a", "to": "b", "comp_1": 0, "comp_2": 0},
+                    {"milestone_id": "b", "group": "bc", "from": "b", "to": "c", "comp_1": 1, "comp_2": 0},
+                ],
+                "wp_segments": [
+                    {"group": "ab", "from": "a", "to": "b", "percentage": 1, "comp_1": 1, "comp_2": 0},
+                    {"group": "ab", "from": "a", "to": "b", "percentage": 0, "comp_1": 0, "comp_2": 0},
+                ],
+            }
+        },
     }
     preview = build_preview_from_overlay_spec(build_overlay_spec(entry, "umap", "ref"))
     assert [edge["directed"] for edge in preview["edges"]] == [True, False]
@@ -123,10 +125,14 @@ def test_preview_preserves_per_edge_direction_and_forward_waypoint_order():
 def test_waypoint_only_geometry_can_carry_direction_without_milestone_positions():
     entry = {
         "milestone_wrapper": {"milestone_network": [{"from": "a", "to": "b", "directed": True}]},
-        "trajectory_embedding": {"umap": {"wp_segments": [
-            {"group": "ab", "from": "a", "to": "b", "percentage": 0, "comp_1": 0, "comp_2": 0},
-            {"group": "ab", "from": "a", "to": "b", "percentage": 1, "comp_1": 1, "comp_2": 0},
-        ]}},
+        "trajectory_embedding": {
+            "umap": {
+                "wp_segments": [
+                    {"group": "ab", "from": "a", "to": "b", "percentage": 0, "comp_1": 0, "comp_2": 0},
+                    {"group": "ab", "from": "a", "to": "b", "percentage": 1, "comp_1": 1, "comp_2": 0},
+                ]
+            }
+        },
     }
     spec = build_overlay_spec(entry, "umap", "ref")
     assert spec["nodes"] == []

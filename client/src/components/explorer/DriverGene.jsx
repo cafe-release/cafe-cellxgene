@@ -146,7 +146,11 @@ export default function DriverGene({
                     <td>{formatMetricValue(item.score)}</td>
                     <td>{item.sourceKey}</td>
                     <td>
-                      <button type="button" className="cafe-chip-btn" onClick={() => onAddGene(item.gene)}>
+                      <button
+                        type="button"
+                        className="cafe-chip-btn"
+                        onClick={() => onAddGene(item.gene)}
+                      >
                         Plot Trend
                       </button>
                     </td>
@@ -183,7 +187,9 @@ export default function DriverGene({
         <div className="cafe-data-section">
           <div className="cafe-data-subtitle">Selected genes</div>
           {!selectedGenes.length ? (
-            <div className="cafe-note">No genes selected. Pick from driver genes or search for a marker.</div>
+            <div className="cafe-note">
+              No genes selected. Pick from driver genes or search for a marker.
+            </div>
           ) : (
             <div className="cafe-key-list">
               {selectedGenes.map((gene) => (
@@ -246,7 +252,10 @@ export default function DriverGene({
             </div>
             <div className="cafe-explorer-trend-grid">
               {series.map((item) => (
-                <div key={`${item.trajectoryId}-${item.gene}-${item.lineage}`} className="cafe-explorer-trend-card">
+                <div
+                  key={`${item.trajectoryId}-${item.gene}-${item.lineage}`}
+                  className="cafe-explorer-trend-card"
+                >
                   <div className="cafe-method-title">{item.gene}</div>
                   <div className="cafe-note">
                     {item.trajectoryId}
@@ -254,7 +263,11 @@ export default function DriverGene({
                     {item.sourceKey ? ` | ${item.sourceKey}` : ""}
                   </div>
                   <Sparkline
-                    points={trendScale === "normalized" ? normalizeTrendPoints(item.points || []) : item.points || []}
+                    points={
+                      trendScale === "normalized"
+                        ? normalizeTrendPoints(item.points || [])
+                        : item.points || []
+                    }
                   />
                 </div>
               ))}

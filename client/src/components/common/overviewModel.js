@@ -27,9 +27,7 @@ export function buildOverviewItems({
   const overlay = trajectory.showTrajectory ? "shown" : "hidden";
   const trajectoryCount = Array.isArray(trajectory.available) ? trajectory.available.length : 0;
 
-  const items = [
-    { label: "Dataset", value: datasetName },
-  ];
+  const items = [{ label: "Dataset", value: datasetName }];
 
   if (shape) {
     items.push({ label: "Shape", value: formatShape(shape) });

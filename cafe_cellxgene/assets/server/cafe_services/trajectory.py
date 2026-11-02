@@ -9,7 +9,9 @@ def build_host_overlay_spec(entry, layout_name, trajectory_name, adata):
     """Project stored raw trajectory coordinates with the host cell normalization."""
     import numpy as np
 
-    key = lambda name: str(name).removeprefix("X_").lower()
+    def key(name):
+        return str(name).removeprefix("X_").lower()
+
     embeddings = getattr(adata, "obsm", {})
     basis = next((name for name in embeddings if key(name) == key(layout_name)), None)
     stored = next(
@@ -96,7 +98,10 @@ def build_overlay_spec(entry: Dict[str, Any], layout_name: str, trajectory_name:
         target = str(row.get("to", ""))
         if group_id and source and target and group_id not in edges_by_id:
             edges_by_id[group_id] = {
-                "id": group_id, "source": source, "target": target, "label": group_id,
+                "id": group_id,
+                "source": source,
+                "target": target,
+                "label": group_id,
                 "directed": direction_by_pair.get((source, target), False),
             }
 

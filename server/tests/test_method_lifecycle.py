@@ -53,8 +53,19 @@ def test_submit_rejects_existing_result_without_starting_work(client_with_data, 
         module._submit_method_job({"methodName": "comp1", "backendName": "python_function", "trajectoryId": "ref"})
 
 
-def test_method_copy_restores_serialized_trajectory_wrappers(client):
+def test_method_copy_restores_serialized_trajectory_wrappers(client, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
     from server.cafe_util.method import _prepare_method_dataset
+
+    # Unit-test the restoration contract without requiring the optional CAFE runtime.
+    class Wrapper:
+        def __setitem__(self, key, value):
+            setattr(self, key, value)
+
+    monkeypatch.setitem(sys.modules, "cafe.data.fate_milestone_wrapper", SimpleNamespace(MilestoneWrapper=Wrapper))
+    monkeypatch.setitem(sys.modules, "cafe.data.fate_waypoint_wrapper", SimpleNamespace(WaypointWrapper=Wrapper))
 
     class FateLike(AnnData):
         @classmethod
@@ -71,7 +82,9 @@ def test_method_copy_restores_serialized_trajectory_wrappers(client):
             self.uns[name] = value
 
     data = FateLike(np.ones((2, 2)))
-    data.uns["ref"] = {"milestone_wrapper": {"milestone_percentages": pd.DataFrame({"cell_id": ["0"], "percentage": [1.0]})}}
+    data.uns["ref"] = {
+        "milestone_wrapper": {"milestone_percentages": pd.DataFrame({"cell_id": ["0"], "percentage": [1.0]})}
+    }
     current_app.data_adaptor.data = data
     prepared = _prepare_method_dataset(data)
     assert prepared.get_trajectory_dict("ref")["milestone_wrapper"].milestone_percentages["percentage"].iloc[0] == 1.0

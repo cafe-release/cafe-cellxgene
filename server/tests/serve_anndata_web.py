@@ -1,7 +1,9 @@
 """Opt-in loopback-only H5AD fixture server for the JavaScript live test.
 
 PYTHONPATH=. python server/tests/serve_anndata_web.py --dataset /path/to/pancreas_fadata.h5ad
-Then: ANNDATA_WEB_URL=http://127.0.0.1:5016/api/cafe/anndata npm test -- --runInBand __tests__/lib/anndataWeb/live.test.js
+Then run in client/:
+ANNDATA_WEB_URL=http://127.0.0.1:5016/api/cafe/anndata \\
+  npm test -- --runInBand __tests__/lib/anndataWeb/live.test.js
 """
 
 import argparse

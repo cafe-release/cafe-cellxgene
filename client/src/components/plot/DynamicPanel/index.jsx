@@ -25,7 +25,12 @@ export default class DynamicPanel extends React.Component {
     const hasOverlayCoordinates = nodes.length > 0 || hasWaypointCoordinates;
 
     return (
-      <CardSection title="Dynamics" defaultOpen badge={showTrajectory ? "shown" : "hidden"} className="cafe-dynamics-card">
+      <CardSection
+        title="Dynamics"
+        defaultOpen
+        badge={showTrajectory ? "shown" : "hidden"}
+        className="cafe-dynamics-card"
+      >
         <div className="cafe-dynamics-note-row">
           <div className="cafe-note cafe-dynamics-note">
             Display trajectory dynamically on cellxgene main panel.

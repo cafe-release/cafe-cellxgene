@@ -18,7 +18,7 @@ from .adata import (
     _get_live_adata,
     _load_effective_fadata,
     _load_method_execution_runtime,
-    _serialize_trajectory_dict_for_uns
+    _serialize_trajectory_dict_for_uns,
 )
 
 from .common import (
@@ -29,12 +29,10 @@ from .common import (
     _safe_literal_eval,
     _to_json_value,
     _trajectory_entry_summary,
-    _try_numeric
+    _try_numeric,
 )
 
-from .compat import (
-    _patch_scvelo_sparse_compat
-)
+from .compat import _patch_scvelo_sparse_compat
 
 _METHOD_JOB_LOCK = threading.Lock()
 _METHOD_JOBS: Dict[str, Dict[str, Any]] = {}
@@ -45,6 +43,7 @@ def _find_cafe_method_root() -> str:
     if spec is None or spec.origin is None:
         raise RuntimeError("Unable to locate installed cafe.method package.")
     return os.path.dirname(spec.origin)
+
 
 def _parse_function_schema(function_dir: str, function_name: str) -> Tuple[List[Dict[str, Any]], str]:
     function_path = os.path.join(function_dir, f"cf_{function_name}.py")
@@ -68,7 +67,9 @@ def _parse_function_schema(function_dir: str, function_name: str) -> Tuple[List[
     schema: List[Dict[str, Any]] = []
 
     positional_args = list(function_node.args.args)
-    positional_defaults = [None] * (len(positional_args) - len(function_node.args.defaults)) + list(function_node.args.defaults)
+    positional_defaults = [None] * (len(positional_args) - len(function_node.args.defaults)) + list(
+        function_node.args.defaults
+    )
     for argument, default_node in zip(positional_args, positional_defaults):
         if argument.arg in {"adata", "self"}:
             continue
@@ -105,6 +106,7 @@ def _parse_function_schema(function_dir: str, function_name: str) -> Tuple[List[
         )
 
     return schema, docstring
+
 
 @lru_cache(maxsize=1)
 def _method_catalog() -> Dict[str, Any]:
@@ -162,6 +164,7 @@ def _method_catalog() -> Dict[str, Any]:
         "methods": methods,
     }
 
+
 def _trajectory_options(trajectory_history: Dict[str, Any], *, include_catalog: bool = True) -> List[Dict[str, Any]]:
     loaded_names = {str(key) for key in trajectory_history.keys()}
     options: List[Dict[str, Any]] = []
@@ -210,6 +213,7 @@ def _trajectory_options(trajectory_history: Dict[str, Any], *, include_catalog: 
 
     return options
 
+
 def _job_snapshot(job: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "jobId": job["jobId"],
@@ -226,6 +230,7 @@ def _job_snapshot(job: Dict[str, Any]) -> Dict[str, Any]:
         "error": job.get("error", ""),
     }
 
+
 def _append_method_job_log(job_id: str, message: str) -> None:
     with _METHOD_JOB_LOCK:
         job = _METHOD_JOBS.get(job_id)
@@ -235,6 +240,7 @@ def _append_method_job_log(job_id: str, message: str) -> None:
         job["logs"].append(f"[{datetime.utcnow().isoformat()}Z] {message}")
         job["updatedAt"] = datetime.utcnow().isoformat() + "Z"
 
+
 def _set_method_job_state(job_id: str, **updates: Any) -> None:
     with _METHOD_JOB_LOCK:
         job = _METHOD_JOBS.get(job_id)
@@ -243,8 +249,10 @@ def _set_method_job_state(job_id: str, **updates: Any) -> None:
         job.update(updates)
         job["updatedAt"] = datetime.utcnow().isoformat() + "Z"
 
+
 def _set_method_job_progress(job_id: str, progress: int, stage: str) -> None:
     _set_method_job_state(job_id, progress=max(0, min(int(progress), 100)), stage=str(stage or ""))
+
 
 def _merge_method_trajectory_into_live_adata(trajectory_id: str, fadata: Any) -> None:
     adata = _get_live_adata()
@@ -279,6 +287,7 @@ def _merge_method_trajectory_into_live_adata(trajectory_id: str, fadata: Any) ->
     invalidate_anndata()
     _clear_adata_runtime_caches()
 
+
 def _current_process_memory_kb() -> float:
     try:
         import resource
@@ -286,6 +295,7 @@ def _current_process_memory_kb() -> float:
         return float(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
     except Exception:
         return 0.0
+
 
 def _fallback_resource_usage(start_time: float, start_memory_kb: float) -> Dict[str, Any]:
     elapsed = max(0.0, time.perf_counter() - start_time)
@@ -297,6 +307,7 @@ def _fallback_resource_usage(start_time: float, start_memory_kb: float) -> Dict[
         "time": elapsed,
         "memory": max(0.0, memory_kb),
     }
+
 
 def _ensure_trajectory_resource_usage(fadata: Any, trajectory_id: str, resource_usage: Dict[str, Any]) -> None:
     if not resource_usage:
@@ -327,6 +338,7 @@ def _ensure_trajectory_resource_usage(fadata: Any, trajectory_id: str, resource_
 def _prepare_method_dataset(fadata):
     """Copy before restoring stable identities; never change host row positions."""
     from server.cafe_services.anndata_web import _axis_names
+
     live = _get_live_adata()
     prepared = fadata.copy()
     if not isinstance(prepared, type(fadata)):
@@ -335,6 +347,7 @@ def _prepare_method_dataset(fadata):
     prepared.var_names = _axis_names(live, "var")
     # Copy/conversion can serialize existing wrappers; restore their attribute API.
     from .common import _restore_serialized_trajectory_wrappers
+
     _restore_serialized_trajectory_wrappers(prepared)
     return prepared
 
@@ -343,6 +356,7 @@ def _project_method_trajectory(fadata, trajectory_id):
     """Use Cafe's own waypoint projection, without creating static figures."""
     import pandas as pd
     from cafe.plot.plot_trajectory import project_waypoints
+
     for basis, embedding in fadata.obsm.items():
         if not str(basis).startswith("X_") or len(embedding.shape) != 2 or embedding.shape[1] < 2:
             continue
@@ -360,6 +374,8 @@ def _check_method_cancelled(job_id):
             return False
         job.update(status="cancelled", stage="cancelled", progress=100)
         return True
+
+
 def _run_method_job(job_id: str, flask_app: Any) -> None:
     with flask_app.app_context():
         with _METHOD_JOB_LOCK:
@@ -444,6 +460,7 @@ def _run_method_job(job_id: str, flask_app: Any) -> None:
             _append_method_job_log(job_id, traceback.format_exc())
             _set_method_job_state(job_id, status="failed", error=str(error))
 
+
 def _submit_method_job(payload: Dict[str, Any]) -> Dict[str, Any]:
     method_name = str(payload.get("methodName", "")).strip()
     backend_name = str(payload.get("backendName", "")).strip()
@@ -489,8 +506,11 @@ def _submit_method_job(payload: Dict[str, Any]) -> Dict[str, Any]:
 
     with _METHOD_JOB_LOCK:
         history = getattr(_get_live_adata(), "uns", {}).get("cafe", {}).get("trajectory_history_dict", {})
-        active_ids = {item.get("trajectoryId") for item in _METHOD_JOBS.values()
-                      if item.get("status") in {"queued", "running", "cancel_requested"}}
+        active_ids = {
+            item.get("trajectoryId")
+            for item in _METHOD_JOBS.values()
+            if item.get("status") in {"queued", "running", "cancel_requested"}
+        }
         if trajectory_id in history or trajectory_id in active_ids:
             raise ValueError(f"Trajectory '{trajectory_id}' already exists.")
         _METHOD_JOBS[job_id] = job
@@ -501,12 +521,14 @@ def _submit_method_job(payload: Dict[str, Any]) -> Dict[str, Any]:
     _append_method_job_log(job_id, "Job queued.")
     return _job_snapshot(job)
 
+
 def _query_method_job(job_id: str) -> Dict[str, Any]:
     with _METHOD_JOB_LOCK:
         job = _METHOD_JOBS.get(job_id)
         if job is None:
             raise KeyError(job_id)
         return _job_snapshot(job)
+
 
 def _cancel_method_job(job_id: str) -> Dict[str, Any]:
     with _METHOD_JOB_LOCK:
@@ -524,6 +546,7 @@ def _cancel_method_job(job_id: str) -> Dict[str, Any]:
         job["updatedAt"] = datetime.utcnow().isoformat() + "Z"
     _append_method_job_log(job_id, "Cancellation requested. Running jobs are best-effort only.")
     return _query_method_job(job_id)
+
 
 def _method_job_logs(job_id: str) -> Dict[str, Any]:
     with _METHOD_JOB_LOCK:
@@ -545,6 +568,7 @@ def _method_job_logs(job_id: str) -> Dict[str, Any]:
             pass
 
     return {"jobId": job_id, "logs": "\n".join(logs)}
+
 
 def _method_job_result(job_id: str) -> Dict[str, Any]:
     with _METHOD_JOB_LOCK:

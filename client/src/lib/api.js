@@ -32,13 +32,15 @@ export function clearClientPerfEvents() {
 
 function cacheKey(path, params = {}) {
   const query = new URLSearchParams();
-  Object.keys(params || {}).sort().forEach((key) => {
-    const value = params[key];
-    if (value === undefined || value === null) {
-      return;
-    }
-    query.set(key, String(value));
-  });
+  Object.keys(params || {})
+    .sort()
+    .forEach((key) => {
+      const value = params[key];
+      if (value === undefined || value === null) {
+        return;
+      }
+      query.set(key, String(value));
+    });
   const suffix = query.toString();
   return suffix ? `${path}?${suffix}` : path;
 }
@@ -55,13 +57,24 @@ async function cachedGet(path, params = {}) {
 
   const requestArgs = Object.keys(params || {}).length ? [path, { params }] : [path];
   const startedAt = Date.now();
-  const request = api.get(...requestArgs)
+  const request = api
+    .get(...requestArgs)
     .then((response) => {
-      recordClientPerf({ method: "GET", path: cacheKey(path, params), durationMs: Date.now() - startedAt, status: "ok" });
+      recordClientPerf({
+        method: "GET",
+        path: cacheKey(path, params),
+        durationMs: Date.now() - startedAt,
+        status: "ok",
+      });
       return response.data;
     })
     .catch((error) => {
-      recordClientPerf({ method: "GET", path: cacheKey(path, params), durationMs: Date.now() - startedAt, status: "error" });
+      recordClientPerf({
+        method: "GET",
+        path: cacheKey(path, params),
+        durationMs: Date.now() - startedAt,
+        status: "error",
+      });
       getCache.delete(key);
       throw error;
     });
@@ -134,9 +147,7 @@ export async function queryAgent(payload, options = {}) {
 export async function prefetchModuleData(selection = {}) {
   const trajectory = selection.trajectory || "";
   const layout = selection.layout || "";
-  return Promise.allSettled([
-    fetchExplorerSummary({ trajectory, layout, includeHeavy: "0" }),
-  ]);
+  return Promise.allSettled([fetchExplorerSummary({ trajectory, layout, includeHeavy: "0" })]);
 }
 
 export async function submitMethodJob(payload) {

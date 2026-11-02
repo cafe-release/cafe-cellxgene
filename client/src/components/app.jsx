@@ -14,8 +14,11 @@ import Explorer from "./explorer";
 import Agent from "./agent";
 
 const TabNavContainer = connect(
-  (state) => ({ items: state.context?.modules || [], activeKey: state.context?.activeTab || "plot" }),
-  (dispatch) => ({ onChange: (key) => dispatch(setCafeActiveTab(key)) })
+  (state) => ({
+    items: state.context?.modules || [],
+    activeKey: state.context?.activeTab || "plot",
+  }),
+  (dispatch) => ({ onChange: (key) => dispatch(setCafeActiveTab(key)) }),
 )(TabNav);
 
 const CafeOverviewStrip = connect((state) => ({
@@ -53,7 +56,9 @@ export default class App extends React.Component {
         {error ? <div className="cafe-error">{error}</div> : null}
         <CafeOverviewStrip />
         <TabNavContainer />
-        <div className="cafe-body"><ModuleDispatcher /></div>
+        <div className="cafe-body">
+          <ModuleDispatcher />
+        </div>
       </div>
     );
   }

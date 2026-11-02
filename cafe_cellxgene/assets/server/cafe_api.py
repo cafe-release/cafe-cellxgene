@@ -9,9 +9,15 @@ from server.cafe_services.cache import resolve_cafe_cache_dir, scan_cache_subdir
 from server.cafe_services.anndata_web import anndata_web_bp
 from server.cafe_services.benchmark import benchmark_bp
 from server.cafe_services.manifest import build_manifest_payload
-from server.cafe_services.trajectory import build_empty_overlay_spec, build_overlay_spec, build_preview_from_overlay_spec, build_host_overlay_spec
+from server.cafe_services.trajectory import (
+    build_empty_overlay_spec,
+    build_overlay_spec,
+    build_preview_from_overlay_spec,
+    build_host_overlay_spec,
+)
 
 from .cafe_util import (
+    _build_preview,
     _build_debug_source_payload,
     _build_data_h5ad_export,
     _build_data_summary,
@@ -215,6 +221,7 @@ def get_context():
 def get_static_plot():
     """Render a static PNG with cafe.plot, with img/ caching to avoid repeated rendering."""
     import os as _os
+
     try:
         view = str(request.args.get("view", "trajectory")).strip().lower() or "trajectory"
         if view not in {"trajectory", "graph", "stream"}:
@@ -260,7 +267,7 @@ def get_static_plot():
                 request.args.get("trajectory", ""),
                 request.args.get("layout", ""),
             )
-        
+
         if not trajectory_names:
             png_data = _draw_text_fallback(
                 title="CAFE static plot",
@@ -292,7 +299,13 @@ def get_static_plot():
             response.headers["X-CAFE-PLOT-SOURCE"] = "cafe.plot"
             return response
         except Exception as error:
-            current_app.logger.warning("Static plot render failed for view=%s trajectory=%s layout=%s: %s", view, trajectory_name, layout_name, error)
+            current_app.logger.warning(
+                "Static plot render failed for view=%s trajectory=%s layout=%s: %s",
+                view,
+                trajectory_name,
+                layout_name,
+                error,
+            )
             with perf_stage("static_plot.fallback_preview"):
                 preview = _build_preview(entry, layout_name)
             if view in {"trajectory", "graph"}:
@@ -305,10 +318,7 @@ def get_static_plot():
             else:
                 png_data = _draw_text_fallback(
                     title="Stream static fallback",
-                    message=(
-                        "Stream static rendering failed in backend cafe.plot. "
-                        f"\nReason: {error}"
-                    ),
+                    message=("Stream static rendering failed in backend cafe.plot. " f"\nReason: {error}"),
                 )
                 source = "fallback-text"
 
@@ -399,6 +409,7 @@ def get_data_summary():
 
 # ---- Cafe Cache helpers ----
 
+
 def _resolve_cafe_cache_dir():
     """Resolve cafe cache directory: fadata.result_dir → CAFE_RESULT_DIR env → None."""
     return resolve_cafe_cache_dir()
@@ -411,17 +422,30 @@ def _scan_cache_subdirs(cache_dir):
 
 # ---- Cafe Cache endpoints ----
 
+
 @cafe_bp.route("/data/cafe-cache", methods=["GET"])
 def list_cafe_cache():
     """List Cafe Cache directory contents."""
-    import os as _os, time as _time
+    import os as _os
+
     with perf_stage("cafe_cache.resolve_dir"):
         cache_dir = _resolve_cafe_cache_dir()
     if not cache_dir:
-        return make_response(jsonify({
-            "status": "ok", "cacheDir": None, "message": "No cafe cache directory found. Set CAFE_RESULT_DIR or ensure fadata.result_dir is available.",
-            "subdirs": {}, "imported": [],
-        }), 200)
+        return make_response(
+            jsonify(
+                {
+                    "status": "ok",
+                    "cacheDir": None,
+                    "message": (
+                        "No cafe cache directory found. Set CAFE_RESULT_DIR "
+                        "or ensure fadata.result_dir is available."
+                    ),
+                    "subdirs": {},
+                    "imported": [],
+                }
+            ),
+            200,
+        )
 
     try:
         from .cafe_util.adata import _load_effective_trajectory_history
@@ -451,20 +475,27 @@ def list_cafe_cache():
                 fpath = _os.path.join(traj_dir, fname)
                 traj_files.append({"name": fname, "mtime": _os.path.getmtime(fpath)})
 
-    return make_response(jsonify({
-        "status": "ok",
-        "cacheDir": cache_dir,
-        "subdirs": subdirs,
-        "imgFiles": img_files,
-        "trajFiles": traj_files,
-        "imported": imported_names,
-    }), 200)
+    return make_response(
+        jsonify(
+            {
+                "status": "ok",
+                "cacheDir": cache_dir,
+                "subdirs": subdirs,
+                "imgFiles": img_files,
+                "trajFiles": traj_files,
+                "imported": imported_names,
+            }
+        ),
+        200,
+    )
 
 
 @cafe_bp.route("/data/import-trajectory", methods=["POST"])
 def import_trajectory():
     """Import trajectory_history/*.pkl into current fadata via load_trajectory_dict."""
-    import pickle as _pickle, os as _os
+    import pickle as _pickle
+    import os as _os
+
     try:
         from .cafe_util.adata import _load_effective_fadata
     except ImportError:
@@ -518,13 +549,19 @@ def import_trajectory():
 
     if imported:
         from server.cafe_services.anndata_web import invalidate_anndata
+
         invalidate_anndata()
 
-    return make_response(jsonify({
-        "status": "ok",
-        "imported": len(imported),
-        "files": imported,
-    }), 200)
+    return make_response(
+        jsonify(
+            {
+                "status": "ok",
+                "imported": len(imported),
+                "files": imported,
+            }
+        ),
+        200,
+    )
 
 
 @cafe_bp.route("/debug/source", methods=["GET"])

@@ -1,3 +1,4 @@
+/* eslint no-underscore-dangle: ["error", { "allow": ["_getColumn", "_setColumn", "_copyFrame", "_columns"] }] */
 /** Dictionary-style lazy columns; ordinary table operations use loaded data only. */
 export function createAnnotations(adata, axis) {
   return new Proxy(

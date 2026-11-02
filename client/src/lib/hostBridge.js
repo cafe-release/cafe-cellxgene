@@ -37,7 +37,8 @@ export const layoutKey = (name) =>
     .toLowerCase();
 
 export async function refreshHostOverlay() {
-  const requestId = ++overlayRequest;
+  overlayRequest += 1;
+  const requestId = overlayRequest;
   const bridge = window.CafeHostBridge;
   if (!bridge || typeof bridge.getState !== "function") {
     return;

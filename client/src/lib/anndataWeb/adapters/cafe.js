@@ -6,7 +6,7 @@ export function createCafeAdapter({ request, baseUrl = "/api/cafe/anndata" } = {
       const response = await fetch(baseUrl + path, options);
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
-        const error = new Error(body.error || "AnnData request failed: " + response.status);
+        const error = new Error(body.error || `AnnData request failed: ${response.status}`);
         error.status = response.status;
         throw error;
       }

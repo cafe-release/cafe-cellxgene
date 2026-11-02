@@ -18,13 +18,13 @@ from .common import (
     _sample_items,
     _series_labels_for_colors,
     _to_json_value,
-    _try_numeric
+    _try_numeric,
 )
 
 from .compat import (
     _ensure_headless_matplotlib,
     _patch_fate_anndata_velocity_category_compat,
-    _patch_plot_trajectory_title_compat
+    _patch_plot_trajectory_title_compat,
 )
 
 _WRAPPED_FADATA_LOCK = threading.Lock()
@@ -200,12 +200,14 @@ def _load_uns_dict() -> Dict[str, Any]:
         pass
     return {}
 
+
 def _trajectory_history_dict(uns: Dict[str, Any]) -> Dict[str, Any]:
     cafe_obj = uns.get("cafe") or uns.get("cfe") or {}
     trajectory_history_dict = cafe_obj.get("trajectory_history_dict", {})
     if not isinstance(trajectory_history_dict, dict):
         return {}
     return trajectory_history_dict
+
 
 def _merge_uns_sources(*sources: Tuple[Dict[str, Any], Dict[str, Any]]) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     merged_uns: Dict[str, Any] = {}
@@ -232,6 +234,7 @@ def _merge_uns_sources(*sources: Tuple[Dict[str, Any], Dict[str, Any]]) -> Tuple
         merged_uns["cafe"] = merged_cafe
 
     return merged_uns, merged_history
+
 
 def _load_uns_from_dataset_file() -> Dict[str, Any]:
     datapath = current_app.app_config.server_config.single_dataset__datapath
@@ -265,12 +268,14 @@ def _load_uns_from_dataset_file() -> Dict[str, Any]:
     except Exception:
         return {}
 
+
 def _dataset_file_cache_key(datapath: str) -> Tuple[str, int, int]:
     try:
         stat = os.stat(datapath)
         return (os.path.abspath(datapath), int(stat.st_mtime_ns), int(stat.st_size))
     except OSError:
         return (os.path.abspath(datapath or ""), 0, 0)
+
 
 def _current_dataset_cache_key() -> Tuple[str, int, int]:
     try:
@@ -280,6 +285,7 @@ def _current_dataset_cache_key() -> Tuple[str, int, int]:
     if not datapath:
         return ("", 0, 0)
     return _dataset_file_cache_key(str(datapath))
+
 
 def _live_uns_cache_identity() -> int:
     try:
@@ -291,6 +297,7 @@ def _live_uns_cache_identity() -> int:
     except Exception:
         pass
     return 0
+
 
 def _load_effective_trajectory_history(*, include_bridge: bool = False) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     if not include_bridge:
@@ -326,11 +333,13 @@ def _load_effective_trajectory_history(*, include_bridge: bool = False) -> Tuple
             _EFFECTIVE_TRAJECTORY_HISTORY_CACHE[cache_key] = result
     return result
 
+
 def _layout_names(entry: Dict[str, Any]) -> List[str]:
     trajectory_embedding = entry.get("trajectory_embedding", {})
     if not isinstance(trajectory_embedding, dict):
         return []
     return sorted(trajectory_embedding.keys())
+
 
 def _preview_basis_candidates(layout_name: str, fadata: Any) -> List[str]:
     candidates: List[str] = []
@@ -352,6 +361,7 @@ def _preview_basis_candidates(layout_name: str, fadata: Any) -> List[str]:
                 normalized.append(candidate_text)
                 seen.add(candidate_text)
     return normalized
+
 
 def _build_benchmark_rows(trajectory_history: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], List[str]]:
     rows: List[Dict[str, Any]] = []
@@ -376,6 +386,7 @@ def _build_benchmark_rows(trajectory_history: Dict[str, Any]) -> Tuple[List[Dict
 
     return rows, sorted(metric_keys)
 
+
 def _available_resource_metric_keys(payload: Any) -> set:
     resource_usage = _safe_dict(_get_item_attr(payload, "resource_usage", {}))
     available = set()
@@ -384,6 +395,7 @@ def _available_resource_metric_keys(payload: Any) -> set:
         if ok and number >= 0:
             available.add(key)
     return available
+
 
 def _has_numeric_metric_dict(payload: Any) -> bool:
     metric_dict = payload.get("metric_dict", {}) if isinstance(payload, dict) else {}
@@ -405,6 +417,7 @@ def _has_numeric_metric_dict(payload: Any) -> bool:
                 return True
     return False
 
+
 def _row_to_numeric_metric_dict(row: Any) -> Dict[str, Any]:
     metric_dict: Dict[str, Any] = {}
     if row is None:
@@ -423,6 +436,7 @@ def _row_to_numeric_metric_dict(row: Any) -> Dict[str, Any]:
         metric_dict[str(key)] = _to_json_value(number)
     return metric_dict
 
+
 def _drop_missing_resource_metrics(payload: Any, metric_dict: Dict[str, Any]) -> Dict[str, Any]:
     available = _available_resource_metric_keys(payload)
     cleaned = dict(metric_dict)
@@ -430,6 +444,7 @@ def _drop_missing_resource_metrics(payload: Any, metric_dict: Dict[str, Any]) ->
         if key not in available:
             cleaned.pop(key, None)
     return cleaned
+
 
 def _dataset_meta() -> Dict[str, Any]:
     data_adaptor = current_app.data_adaptor
@@ -460,9 +475,11 @@ def _data_model_meta() -> Dict[str, Any]:
         "requiresFateConversion": not is_fate,
     }
 
+
 def _get_live_adata() -> Any:
     data_adaptor = current_app.data_adaptor
     return getattr(data_adaptor, "data", None)
+
 
 def _trajectory_layout_union(trajectory_history: Dict[str, Any]) -> List[str]:
     layout_names = set()
@@ -470,6 +487,7 @@ def _trajectory_layout_union(trajectory_history: Dict[str, Any]) -> List[str]:
         trajectory_embedding = _safe_dict(_get_item_attr(payload, "trajectory_embedding", {}))
         layout_names.update(str(key) for key in trajectory_embedding.keys())
     return sorted(layout_names)
+
 
 def _serialize_trajectory_dict_for_uns(trajectory_dict: Dict[str, Any]) -> Dict[str, Any]:
     serialized = dict(trajectory_dict or {})
@@ -498,6 +516,7 @@ def _serialize_trajectory_dict_for_uns(trajectory_dict: Dict[str, Any]) -> Dict[
 
     return serialized
 
+
 def _normalize_export_trajectory_history(trajectory_history: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     normalized = {}
     for name, payload in trajectory_history.items():
@@ -514,6 +533,7 @@ def _normalize_export_trajectory_history(trajectory_history: Dict[str, Any]) -> 
         else:
             normalized[key] = {}
     return normalized
+
 
 def _extract_obs_color_mappings(adata: Any, uns: Dict[str, Any]) -> List[Dict[str, Any]]:
     mappings = []
@@ -542,6 +562,7 @@ def _extract_obs_color_mappings(adata: Any, uns: Dict[str, Any]) -> List[Dict[st
         )
     return mappings
 
+
 def _extract_milestone_color_mappings(trajectory_history: Dict[str, Any]) -> List[Dict[str, Any]]:
     mappings = []
     for trajectory_name, payload in trajectory_history.items():
@@ -557,8 +578,7 @@ def _extract_milestone_color_mappings(trajectory_history: Dict[str, Any]) -> Lis
             except Exception:
                 milestone_color_dict = {}
             items = [
-                {"label": str(label), "color": _normalize_color(color)}
-                for label, color in milestone_color_dict.items()
+                {"label": str(label), "color": _normalize_color(color)} for label, color in milestone_color_dict.items()
             ]
         else:
             items = []
@@ -578,6 +598,7 @@ def _extract_milestone_color_mappings(trajectory_history: Dict[str, Any]) -> Lis
             }
         )
     return mappings
+
 
 def _detect_prior_information(adata: Any) -> Dict[str, Any]:
     prior_information = {}
@@ -601,6 +622,7 @@ def _detect_prior_information(adata: Any) -> Dict[str, Any]:
 
     return prior_information
 
+
 def _load_method_execution_runtime() -> Tuple[Any, Any, str]:
     _ensure_headless_matplotlib()
     try:
@@ -612,6 +634,7 @@ def _load_method_execution_runtime() -> Tuple[Any, Any, str]:
         return FateAnnData, FateMethod, ""
     except Exception as error:
         return None, None, str(error)
+
 
 def _load_cafe_data_runtime() -> Tuple[Dict[str, Any], str]:
     _ensure_headless_matplotlib()
@@ -648,6 +671,7 @@ def _load_cafe_data_runtime() -> Tuple[Dict[str, Any], str]:
     except Exception as error:
         return {}, str(error)
 
+
 def _select_cafe_dataset_loader(datapath: str, adata: Any, runtime: Dict[str, Any]) -> Any:
     filename = os.path.basename(datapath or "").lower()
     parent_text = os.path.dirname(datapath or "").lower()
@@ -668,6 +692,7 @@ def _select_cafe_dataset_loader(datapath: str, adata: Any, runtime: Dict[str, An
         return runtime.get("read_pancreas")
     return None
 
+
 def _bridged_cache_key(datapath: str, adata: Any) -> str:
     try:
         mtime = os.path.getmtime(datapath) if datapath and os.path.exists(datapath) else 0
@@ -675,6 +700,7 @@ def _bridged_cache_key(datapath: str, adata: Any) -> str:
         mtime = 0
     shape = _dataset_shape(adata)
     return f"{os.path.abspath(datapath or '')}::{mtime}::{shape['nObs']}::{shape['nVars']}"
+
 
 def _load_bridged_fadata_from_cafe_dataset() -> Any:
     datapath = current_app.app_config.server_config.single_dataset__datapath or ""
@@ -709,11 +735,13 @@ def _load_bridged_fadata_from_cafe_dataset() -> Any:
     current_app.logger.info("Built bridged FateAnnData from cafe.data loader for '%s'.", datapath)
     return fadata
 
+
 def _load_bridged_uns_from_cafe_dataset() -> Dict[str, Any]:
     fadata = _load_bridged_fadata_from_cafe_dataset()
     if fadata is None:
         return {}
     return _safe_dict(getattr(fadata, "uns", {}))
+
 
 def _load_fate_anndata_runtime() -> Tuple[Any, str]:
     _ensure_headless_matplotlib()
@@ -725,6 +753,7 @@ def _load_fate_anndata_runtime() -> Tuple[Any, str]:
         return FateAnnData, ""
     except Exception as error:
         return None, str(error)
+
 
 def _load_effective_fadata() -> Tuple[Any, str]:
     adata = _get_live_adata()
@@ -768,6 +797,7 @@ def _load_effective_fadata() -> Tuple[Any, str]:
     except Exception as error:
         return None, str(error)
 
+
 def _source_info(uns: Dict[str, Any]) -> Dict[str, Any]:
     dataset_meta = _dataset_meta()
     datapath = current_app.app_config.server_config.single_dataset__datapath or ""
@@ -788,6 +818,7 @@ def _source_info(uns: Dict[str, Any]) -> Dict[str, Any]:
         "title": dataset_meta["name"],
     }
 
+
 def _build_export_fadata() -> Any:
     fadata, fadata_error = _load_effective_fadata()
     if fadata is None:
@@ -803,6 +834,7 @@ def _build_export_fadata() -> Any:
         fadata.model_name = _best_default(sorted(normalized_history.keys()), ["ref"])
     return fadata
 
+
 def _resolve_selection(
     trajectory_history: Dict[str, Any],
     requested_trajectory: str,
@@ -813,14 +845,15 @@ def _resolve_selection(
         return "", "", {}, [], []
 
     trajectory_name = (
-        requested_trajectory
-        if requested_trajectory in trajectory_history
-        else _best_default(trajectory_names, ["ref"])
+        requested_trajectory if requested_trajectory in trajectory_history else _best_default(trajectory_names, ["ref"])
     )
     entry = trajectory_history[trajectory_name]
     layout_names = _layout_names(entry)
     requested_layout_text = str(requested_layout or "").strip()
-    layout_key = lambda name: str(name).removeprefix("X_").lower()
+
+    def layout_key(name):
+        return str(name).removeprefix("X_").lower()
+
     requested_layout_text = next(
         (name for name in layout_names if layout_key(name) == layout_key(requested_layout_text)),
         requested_layout_text,
