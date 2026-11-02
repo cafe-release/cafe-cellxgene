@@ -22,7 +22,7 @@ def build_manifest_payload() -> Dict[str, Any]:
         "apiVersion": 1,
         "dataset": _dataset_meta(),
         "dataModel": _data_model_meta(),
-        "plugin": {"name": "cafe", "version": "0.1.0"},
+        "plugin": {"name": "cafe", "version": "0.0.1"},
         "capabilities": capabilities,
         "defaultTab": "plot",
         "modules": modules,

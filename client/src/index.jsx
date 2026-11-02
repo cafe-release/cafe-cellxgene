@@ -69,7 +69,7 @@ window.CafePlugin = {
   mount,
   mountPerf,
   unmount,
-  version: "0.1.0",
+  version: "0.0.1",
 };
 
 window.mountCafeApp = mount;
