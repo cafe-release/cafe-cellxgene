@@ -1,8 +1,7 @@
 # cafe-cellxgene
 
-CAFE trajectory visualization and analysis tools in a floating CELLxGENE plugin
-window. The CLI launches a patched runtime copy (overlay), leaving the installed
-CELLxGENE source unchanged. Compatibility still depends on the host version.
+Cafe trajectory visualization and analysis tools in a floating CELLxGENE plugin
+window.
 
 ![cafe-cellxgene](docs/images/cafe-cellxgene.png)
 
@@ -22,33 +21,21 @@ cards do not imply a complete GRN, enrichment or pathway workflow is implemented
 
 ## 🔧 Quick start
 
-Use Python 3.10+ with working CELLxGENE and Cafe installations in the same
-environment. These dependencies are not installed by this launcher. For stored
-trajectory visualization, use a Cafe/FateAnnData `.h5ad` with trajectory results.
-
-Install this plugin from the repository in that environment:
+Use a Python 3.10–3.12 environment and install from PyPI:
 
 ```bash
-# Source checkout: Node.js/npm required once to generate release assets.
-npm --prefix client ci
-npm --prefix client run build
-python -m pip install -e .
+python -m pip install cafe-cellxgene
 ```
 
 ### 1. Command line: launch a saved dataset
 
 ```bash
-cafe-cellxgene launch /path/to/dataset.h5ad --port 5006
+cafe-cellxgene launch /path/to/dataset.h5ad # the h5ad dataset is saved by FateAnnData.
 ```
 
-Open [localhost:5006](http://localhost:5006/) and click **Cafe Plugins**.
-The installed launcher uses the bundled assets. Installing a prebuilt wheel does
-not require Node.js; a fresh Git clone needs the build above. Normal CELLxGENE
-launch options are passed through.
+Open [localhost:5005](http://localhost:5005/) and click **Cafe Plugins**.
 
 ### 2. Python / Notebook: launch an existing FateAnnData
-
-Use a Cafe version supporting `wait=False` in the notebook kernel environment:
 
 ```python
 import cafe
@@ -57,10 +44,7 @@ import cafe
 # If its trajectory has no saved UMAP projection, prepare it once:
 cafe.plot.plot_trajectory(fadata, basis="X_umap", color="clusters")
 
-server = fadata.launch_cellxgene(
-    use_cellxgene_cafe=True, port=5020, wait=False, open_browser=False,
-    conda_env=None,  # use the current kernel's environment
-)
+server = fadata.launch_cellxgene(se_cellxgene_cafe=True, wait=False, open_browser=False)
 # Open http://localhost:5020/ and click Cafe Plugins.
 
 # Run separately after browsing:
@@ -68,11 +52,17 @@ server.terminate()
 server.wait()
 ```
 
-Choose `basis` and `color` from your own data (the example uses `X_umap` and
-`clusters`). Startup returns only after HTTP readiness. The unique temporary
-snapshot is removed after stopping; browser changes do not write back to `fadata`.
-
 ## ⚙️ Development
+
+Source installation requires Node.js/npm to build the frontend assets:
+
+```bash
+npm --prefix client ci
+npm --prefix client run build
+python -m pip install -e .
+```
+
+To run the development server:
 
 ```bash
 # In WSL/Linux, from the repository root

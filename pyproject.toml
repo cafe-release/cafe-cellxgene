@@ -8,6 +8,10 @@ version = "0.0.1"
 description = "Non-invasive CAFE launcher for cellxgene"
 requires-python = ">=3.10"
 readme = "README.md"
+dependencies = [
+    "cellxgene>=1.3.0,<1.4",
+    "matplotlib>=3.6",
+]
 
 [project.scripts]
 cafe-cellxgene = "cafe_cellxgene.cli:main"

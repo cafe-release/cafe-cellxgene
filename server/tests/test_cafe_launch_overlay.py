@@ -367,15 +367,13 @@ def test_installed_cli_uses_packaged_assets_when_project_root_is_not_overridden(
     assert find_project_root() == packaged_assets_root()
 
 
-def test_pyproject_includes_package_assets_without_declaring_cellxgene_dependency() -> None:
+def test_pyproject_includes_package_assets() -> None:
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
 
     assert "include-package-data = true" in pyproject
     assert "[tool.setuptools.package-data]" in pyproject
     assert '"cafe_cellxgene"' in pyproject
     assert '"assets/**"' in pyproject
-    project_metadata = pyproject.split("[project]", 1)[1].split("[project.scripts]", 1)[0]
-    assert "dependencies" not in project_metadata
 
 
 def test_python_package_source_is_tracked() -> None:
